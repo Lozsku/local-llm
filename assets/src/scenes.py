@@ -178,53 +178,6 @@ class Pipeline(Base):
 
 
 # =====================================================================
-# 3. Experiment loop (animated GIF)
-# =====================================================================
-class ExperimentLoop(Base):
-    FRAME_H = 9.0
-
-    def construct(self):
-        R = 2.75
-        steps = [
-            ("Hypothesis", TEAL),
-            ("Change ONE thing", BLUE),
-            ("Train · fixed budget", VIOLET),
-            ("Measure", PINK),
-            ("Journal", AMBER),
-        ]
-        ring = Circle(radius=R, stroke_color=BORDER, stroke_width=3)
-        center = VGroup(
-            T("one change", size=34, weight=BOLD),
-            T("at a time", size=34, weight=BOLD),
-        ).arrange(DOWN, buff=0.1)
-        center.set_color_by_gradient(TEAL, VIOLET)
-
-        nodes = VGroup()
-        angles = [PI / 2 - i * TAU / len(steps) for i in range(len(steps))]
-        for (name, c), a in zip(steps, angles):
-            lbl = T(name, size=24, weight=BOLD)
-            box = card(lbl.width + 0.5, 0.75, stroke=c, sw=3)
-            lbl.move_to(box)
-            g = VGroup(box, lbl).move_to(R * np.array([np.cos(a), np.sin(a), 0]))
-            nodes.add(g)
-
-        dot = Dot(radius=0.13, color=FG).move_to(R * UP)
-        glow = Dot(radius=0.28, color=FG, fill_opacity=0.25).move_to(dot)
-        glow.add_updater(lambda m: m.move_to(dot))
-        self.add(ring, center, glow, dot, nodes)
-
-        seg = TAU / len(steps)
-        for i, (_, c) in enumerate(steps):
-            box = nodes[i][0]
-            self.play(box.animate.set_fill(c, opacity=0.35), run_time=0.25)
-            self.play(
-                Rotate(dot, angle=-seg, about_point=ORIGIN, rate_func=smooth),
-                box.animate.set_fill(CARD, opacity=1),
-                run_time=0.75,
-            )
-
-
-# =====================================================================
 # 4. Tokenization comparison (static PNG)
 # =====================================================================
 class Tokenization(Base):
@@ -308,3 +261,69 @@ class Architecture(Base):
         hr.set_color_by_gradient(TEAL, VIOLET)
         hm = T("ablation #", size=20, color=MUTED).move_to([0, hl.get_center()[1], 0])
         self.add(bl, brr, nl, nr, left, right, mids, hl, hr, hm)
+
+
+# =====================================================================
+# 6. Roadmap (static PNG, gantt-style)
+# =====================================================================
+class Roadmap(Base):
+    def construct(self):
+        rows = [
+            ("CP 0–2", "Setup, data, tokenizers", "uv · TinyStories · BPE", 1, 1, TEAL),
+            ("CP 3–4", "Pipeline, baseline, frameworks", "memmap · MLX vs PyTorch", 2, 2, BLUE),
+            ("CP 5", "Training dynamics", "LR · schedules · AdamW vs Muon", 3, 3, VIOLET),
+            ("CP 6", "Architecture ablations", "RoPE · RMSNorm · SwiGLU · GQA", 4, 5, PINK),
+            ("CP 7–8", "Scaling and inference", "scaling laws · KV cache · int4", 6, 6, AMBER),
+            ("CP 9–11", "Eval, instruct, write-up", "bpb · LLM judge · report", 7, 7, GREEN),
+        ]
+        weeks = 7
+        fw = config.frame_width
+        gx0, gx1 = -1.9, fw / 2 - 0.6          # grid x-range
+        cw = (gx1 - gx0) / weeks
+        lx = -fw / 2 + 0.6                     # label column left edge
+        top, step, bh = 2.35, 1.05, 0.78
+
+        # week headers + grid lines
+        grid = VGroup()
+        for w in range(weeks):
+            x = gx0 + (w + 0.5) * cw
+            grid.add(T(f"W{w + 1}", size=26, color=MUTED, font=MONO).move_to([x, top + 0.95, 0]))
+        for w in range(weeks + 1):
+            x = gx0 + w * cw
+            grid.add(DashedLine([x, top + 0.55, 0], [x, top - (len(rows) - 1) * step - 0.55, 0],
+                                dash_length=0.08, stroke_color=BORDER, stroke_width=2))
+
+        bars, labels = VGroup(), VGroup()
+        for i, (cp, name, hint, w0, w1, c) in enumerate(rows):
+            y = top - i * step
+            # label column
+            head = VGroup(
+                T(cp, size=24, color=c, font=MONO, weight=BOLD),
+                T(name, size=28, weight=BOLD),
+            ).arrange(RIGHT, buff=0.3)
+            sub = T(hint, size=20, color=MUTED)
+            lab = VGroup(head, sub).arrange(DOWN, aligned_edge=LEFT, buff=0.1)
+            lab.move_to([lx, y, 0], aligned_edge=LEFT)
+            labels.add(lab)
+            # bar
+            x0, x1 = gx0 + (w0 - 1) * cw + 0.08, gx0 + w1 * cw - 0.08
+            bar = card(x1 - x0, bh, stroke=c, fill=c, op=0.18, sw=3, r=0.14)
+            bar.move_to([(x0 + x1) / 2, y, 0])
+            span = w1 - w0 + 1
+            txt = T(f"{span} week{'s' if span > 1 else ''}", size=20, color=FG).move_to(bar)
+            bars.add(VGroup(bar, txt))
+
+        # highlight the main part
+        star = T("★ main part", size=20, color=PINK, weight=BOLD)
+        star.next_to(bars[3], RIGHT, buff=0.15)
+        if star.get_right()[0] > fw / 2 - 0.1:
+            star.next_to(bars[3], DOWN, buff=0.08)
+
+        # "now" marker
+        nx = gx0 + 0.02
+        now_line = Line([nx, top + 0.55, 0], [nx, top - (len(rows) - 1) * step - 0.55, 0],
+                        stroke_color=AMBER, stroke_width=4)
+        now_lbl = T("now", size=20, color=AMBER, font=MONO, weight=BOLD).next_to(now_line, UP, buff=0.08)
+        now_lbl.shift(LEFT * 0.55 + DOWN * 0.15)
+
+        self.add(grid, bars, labels, now_line, now_lbl, star)

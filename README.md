@@ -34,15 +34,11 @@
 
 ## 🧪 Rules for every experiment
 
-<img src="assets/experiment-loop.gif" alt="Experiment loop: hypothesis, change one thing, train with a fixed budget, measure, journal" width="320" align="right">
-
 1. **One change per experiment.** If you change two things at once, you can't tell which one helped.
 2. **Fixed budget.** Compare runs at the same number of training tokens (or the same wall-clock time), not "until it looks good."
 3. **Fixed eval.** Use the same validation set, the same prompts and the same seed every time.
 4. **Measure the noise first.** Run the baseline 2–3 times with different seeds. A difference smaller than that spread isn't a real finding.
 5. **Test ideas small, confirm them big.** Run ablations on a model of about 5–10M parameters (10–20 minutes per run). Re-run only the winners at 30M+. This also fits the Air, which has no fan and heats up on long runs.
-
-<br clear="right">
 
 > [!WARNING]
 > The MacBook Air has no fan, so long runs slow down as it heats up (thermal throttling). Keep runs short, save checkpoints often, and use `caffeinate -i`.
@@ -298,21 +294,7 @@ At the end, combine the winners into your "v2" model and confirm the gains still
 
 ## 📅 Suggested pace
 
-```mermaid
-gantt
-    title From-scratch LLM roadmap (7 weeks)
-    dateFormat  YYYY-MM-DD
-    axisFormat  W%W
-    section Foundations
-    CP0–2 · setup, data, tokenizers          :a1, 2026-12-07, 7d
-    CP3–4 · pipeline, baseline, frameworks   :a2, after a1, 7d
-    section Experiments
-    CP5 · training dynamics                  :a3, after a2, 7d
-    CP6 · architecture ablations             :crit, a4, after a3, 14d
-    CP7–8 · scaling and inference            :a5, after a4, 7d
-    section Wrap-up
-    CP9–11 · eval, instruct, write-up        :a6, after a5, 7d
-```
+<p align="center"><img src="assets/roadmap.png" alt="7-week roadmap: checkpoints 0 to 11 laid out week by week, with architecture ablations taking weeks 4 and 5" width="100%"></p>
 
 | Week | Checkpoints |
 |---|---|

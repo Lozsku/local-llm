@@ -20,10 +20,10 @@ anim() {   # scene, width, height, output name, gif width
 }
 
 anim  Hero           2400 750  hero            1200
-anim  ExperimentLoop 900  900  experiment-loop 450
 still Pipeline       3000 900  pipeline
 still Tokenization   2600 1000 tokenization
 still Architecture   2000 1200 architecture
+still Roadmap        2800 1000 roadmap
 
 rm -rf "$MEDIA"
 ls -lh "$OUT"/*.png "$OUT"/*.gif
