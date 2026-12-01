@@ -1,12 +1,40 @@
-# local-llm
+<p align="center">
+  <img src="assets/hero.gif" alt="local-llm: a tiny language model built from scratch, predicting the next token" width="100%">
+</p>
 
-Building a small language model **from scratch** on a MacBook Air (M5, 16 GB): end-to-end data → tokenizer → model → training → inference → evaluation.
+<p align="center">
+  <img alt="Apple Silicon" src="https://img.shields.io/badge/Apple%20Silicon-M5%20·%2016GB-0d1117?style=for-the-badge&logo=apple&logoColor=white">
+  <img alt="MLX" src="https://img.shields.io/badge/MLX-Apple-2dd4bf?style=for-the-badge">
+  <img alt="PyTorch" src="https://img.shields.io/badge/PyTorch-MPS-ee4c2c?style=for-the-badge&logo=pytorch&logoColor=white">
+  <img alt="Dataset" src="https://img.shields.io/badge/data-TinyStories-a78bfa?style=for-the-badge">
+  <img alt="Status" src="https://img.shields.io/badge/status-checkpoint%200-fbbf24?style=for-the-badge">
+</p>
 
-The goal is not one big model. The goal is to **explore different tools and architecture choices, change one thing at a time, measure the effect, and journal every finding.**
+<p align="center">
+  <b>Building a small language model from scratch on a MacBook Air (M5, 16 GB)</b><br>
+  data → tokenizer → model → training → inference → evaluation
+</p>
+
+<p align="center">
+  <a href="#-rules-for-every-experiment">Rules</a> ·
+  <a href="#-journaling-system">Journal</a> ·
+  <a href="#-checkpoint-0-setup-and-baseline-instrumentation">Checkpoints</a> ·
+  <a href="#-checkpoint-6-architecture-ablations-the-main-part">Ablations</a> ·
+  <a href="#-suggested-pace">Timeline</a>
+</p>
+
+> [!NOTE]
+> The goal is not one big model. The goal is to **explore different tools and architecture choices, change one thing at a time, measure the effect, and journal every finding.**
+
+<p align="center">
+  <img src="assets/pipeline.png" alt="Pipeline: Data, Tokenizer, Pipeline, Model, Training, Inference, Eval, all feeding JOURNAL.md" width="100%">
+</p>
 
 ---
 
-## Rules for every experiment
+## 🧪 Rules for every experiment
+
+<img src="assets/experiment-loop.gif" alt="Experiment loop: hypothesis, change one thing, train with a fixed budget, measure, journal" width="320" align="right">
 
 1. **One change per experiment.** If you change two things at once, you can't tell which one helped.
 2. **Fixed budget.** Compare runs at the same number of training tokens (or the same wall-clock time), not "until it looks good."
@@ -14,7 +42,12 @@ The goal is not one big model. The goal is to **explore different tools and arch
 4. **Measure the noise first.** Run the baseline 2–3 times with different seeds. A difference smaller than that spread isn't a real finding.
 5. **Test ideas small, confirm them big.** Run ablations on a model of about 5–10M parameters (10–20 minutes per run). Re-run only the winners at 30M+. This also fits the Air, which has no fan and heats up on long runs.
 
-## Journaling system
+<br clear="right">
+
+> [!WARNING]
+> The MacBook Air has no fan, so long runs slow down as it heats up (thermal throttling). Keep runs short, save checkpoints often, and use `caffeinate -i`.
+
+## 📓 Journaling system
 
 ```
 local-llm/
@@ -47,7 +80,7 @@ Tools for tracking:
 
 ---
 
-## Checkpoint 0: Setup and baseline instrumentation
+## 🔧 Checkpoint 0: Setup and baseline instrumentation
 
 **Goal:** a repo and logging that make every later experiment cheap to run.
 
@@ -63,7 +96,7 @@ Tools for tracking:
 
 ---
 
-## Checkpoint 1: Data
+## 📚 Checkpoint 1: Data
 
 **Goal:** understand what the model will learn from, and how data quality affects it.
 
@@ -86,9 +119,11 @@ Tools for tracking:
 
 ---
 
-## Checkpoint 2: Tokenization
+## 🔤 Checkpoint 2: Tokenization
 
 **Goal:** see how the tokenizer affects training speed, context use and quality.
+
+<p align="center"><img src="assets/tokenization.png" alt="The same sentence split into 35 characters, 9 BPE subwords, or 6 words" width="100%"></p>
 
 | Tool | What you learn |
 |---|---|
@@ -101,14 +136,14 @@ Tools for tracking:
 **Metrics:**
 - **Compression:** characters per token on the validation set.
 - **Tokenizer throughput:** MB/s to encode the whole dataset.
-- **Model val loss in bits per byte (bpb).** Per-token loss can't be compared across tokenizers because the tokens differ. Bits per byte can.
+- **Model val loss in bits per byte (bpb).** ⭐ Per-token loss can't be compared across tokenizers because the tokens differ. Bits per byte can.
 - **Embedding parameter share:** at tiny model sizes, a 50k vocabulary eats most of the parameters.
 
 **Experiments:** vocabulary size 512 vs 2k vs 4k vs 8k vs 16k on TinyStories, measuring bpb, compression and how many parameters go to embeddings. Expect the best size for a tiny model to be small, and record why you think that is.
 
 ---
 
-## Checkpoint 3: Data pipeline
+## 🚰 Checkpoint 3: Data pipeline
 
 **Goal:** feed the GPU efficiently and learn what slows it down.
 
@@ -124,7 +159,7 @@ Tools for tracking:
 
 ---
 
-## Checkpoint 4: Baseline model and framework comparison
+## 🧱 Checkpoint 4: Baseline model and framework comparison
 
 **Goal:** the same GPT-2-style model implemented in more than one framework, with identical settings.
 
@@ -147,7 +182,7 @@ After this checkpoint, pick a main framework for the rest of the project. MLX wi
 
 ---
 
-## Checkpoint 5: Training dynamics
+## 📉 Checkpoint 5: Training dynamics
 
 **Goal:** learn how optimization choices change results. Keep the architecture fixed.
 
@@ -166,9 +201,11 @@ Plot the loss curves together (W&B is good for this). Also log the gradient norm
 
 ---
 
-## Checkpoint 6: Architecture ablations (the main part)
+## 🧬 Checkpoint 6: Architecture ablations (the main part)
 
 **Goal:** go from GPT-2 to a modern Llama-style architecture one change at a time and measure each step.
+
+<p align="center"><img src="assets/architecture.png" alt="GPT-2 baseline block mapped to a Llama-style block, each change labelled with its ablation number" width="80%"></p>
 
 | # | Change from baseline | What it should affect |
 |---|---|---|
@@ -200,7 +237,7 @@ At the end, combine the winners into your "v2" model and confirm the gains still
 
 ---
 
-## Checkpoint 7: Scaling experiments
+## 📈 Checkpoint 7: Scaling experiments
 
 **Goal:** see scaling laws on your own laptop.
 
@@ -211,7 +248,7 @@ At the end, combine the winners into your "v2" model and confirm the gains still
 
 ---
 
-## Checkpoint 8: Inference and generation
+## ⚡ Checkpoint 8: Inference and generation
 
 **Goal:** make generation fast and good, and understand the tradeoffs.
 
@@ -228,7 +265,7 @@ At the end, combine the winners into your "v2" model and confirm the gains still
 
 ---
 
-## Checkpoint 9: Evaluation framework
+## 🎯 Checkpoint 9: Evaluation framework
 
 **Goal:** go beyond "the loss went down."
 
@@ -243,7 +280,7 @@ At the end, combine the winners into your "v2" model and confirm the gains still
 
 ---
 
-## Checkpoint 10 (optional): Make your model follow instructions, still from scratch
+## 🗣️ Checkpoint 10 (optional): Make your model follow instructions, still from scratch
 
 - Train on TinyStories-Instruct, or format your data as "Write a story about X with the word Y."
 - Compare the pretrained-only model against the instruction-tuned one on whether it follows constraints.
@@ -251,7 +288,7 @@ At the end, combine the winners into your "v2" model and confirm the gains still
 
 ---
 
-## Checkpoint 11: Ship and write up
+## 🚀 Checkpoint 11: Ship and write up
 
 - Serve it: `mlx_lm.server` (works if your model is Llama-compatible) or a small FastAPI + Gradio chat UI.
 - Write a final report from `FINDINGS.md`: the table of ablations, scaling plots, framework benchmarks and what surprised you.
@@ -259,7 +296,23 @@ At the end, combine the winners into your "v2" model and confirm the gains still
 
 ---
 
-## Suggested pace
+## 📅 Suggested pace
+
+```mermaid
+gantt
+    title From-scratch LLM roadmap (7 weeks)
+    dateFormat  YYYY-MM-DD
+    axisFormat  W%W
+    section Foundations
+    CP0–2 · setup, data, tokenizers          :a1, 2026-12-07, 7d
+    CP3–4 · pipeline, baseline, frameworks   :a2, after a1, 7d
+    section Experiments
+    CP5 · training dynamics                  :a3, after a2, 7d
+    CP6 · architecture ablations             :crit, a4, after a3, 14d
+    CP7–8 · scaling and inference            :a5, after a4, 7d
+    section Wrap-up
+    CP9–11 · eval, instruct, write-up        :a6, after a5, 7d
+```
 
 | Week | Checkpoints |
 |---|---|
@@ -269,3 +322,14 @@ At the end, combine the winners into your "v2" model and confirm the gains still
 | 4–5 | 6: architecture ablations |
 | 6 | 7–8: scaling and inference |
 | 7 | 9–11: evaluation, instruction tuning, write-up |
+
+---
+
+## 🎨 About the visuals
+
+The images in this README are generated with [Manim](https://www.manim.community/) from [`assets/src/scenes.py`](assets/src/scenes.py). To re-render them:
+
+```bash
+pip install manim && brew install ffmpeg cairo pango pkg-config
+./assets/src/render.sh
+```
