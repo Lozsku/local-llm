@@ -1,0 +1,18 @@
+{
+  "params": 826368,
+  "params_non_embedding": 801664,
+  "steps": 2000,
+  "tokens_seen": 8192000,
+  "init_val_loss": 4.2121803569793705,
+  "expected_init_loss": 4.174387269895637,
+  "final_train_loss": 1.530563669204712,
+  "final_val_loss": 1.7191560459136963,
+  "best_val_loss": 1.7191560459136963,
+  "final_val_bpb": 2.480217901953969,
+  "tokens_per_sec_mean": 159830.2157906952,
+  "tokens_per_sec_first_quarter": 158648.76366788347,
+  "tokens_per_sec_last_quarter": 160670.164921386,
+  "peak_mem_mb": 289.90625,
+  "wall_time_s": 55.37039925000863,
+  "device": "mps"
+}

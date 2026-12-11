@@ -7,7 +7,7 @@
   <img alt="MLX" src="https://img.shields.io/badge/MLX-Apple-2dd4bf?style=for-the-badge">
   <img alt="PyTorch" src="https://img.shields.io/badge/PyTorch-MPS-ee4c2c?style=for-the-badge&logo=pytorch&logoColor=white">
   <img alt="Dataset" src="https://img.shields.io/badge/data-TinyStories-a78bfa?style=for-the-badge">
-  <img alt="Status" src="https://img.shields.io/badge/status-checkpoint%200-fbbf24?style=for-the-badge">
+  <img alt="Status" src="https://img.shields.io/badge/status-checkpoint%201-fbbf24?style=for-the-badge">
 </p>
 
 <p align="center">
@@ -65,6 +65,23 @@
 | **11** | Ship and write up | GGUF in Ollama, a serving UI, the final report | What surprised you most? |
 
 The details of each checkpoint follow below.
+
+---
+
+## ⚡ Quickstart
+
+```bash
+uv sync                                          # Python 3.12 environment from uv.lock
+uv run pytest                                    # sanity tests
+uv run prepare --dataset shakespeare_char        # download + tokenize (≈1 MB)
+uv run train --config configs/smoke.yaml         # ≈1 minute on an M5
+uv run train --config configs/smoke.yaml --set train.seed=2 --name smoke-seed2   # one change
+uv run compare experiments/*_smoke-* --plot experiments/compare.png              # compare runs
+uv run sample --ckpt checkpoints/<run>/ckpt.pt --prompt "ROMEO:"
+uv run tensorboard --logdir experiments          # live curves
+```
+
+Each run writes `experiments/<date>_<name>/` with `config.yaml`, `metrics.jsonl`, `metrics.json`, `samples.txt`, `env.json` and a `notes.md` to fill in.
 
 ---
 
@@ -140,13 +157,16 @@ Tools for tracking:
 | 0.8 Sanity tests | Output shapes, starting loss ≈ ln(vocab size), the model can overfit a single batch |
 
 **Done when:**
-- [ ] `uv run train --config configs/smoke.yaml` works from a fresh clone
-- [ ] Each run folder has config, metrics, samples, environment info and notes
-- [ ] TensorBoard shows loss and tokens/s curves
-- [ ] Starting loss is about 4.17 and samples clearly improve
-- [ ] Noise floor measured over 3 seeds
-- [ ] All tests pass
-- [ ] First `JOURNAL.md` entries written
+- [x] `uv run train --config configs/smoke.yaml` works from a fresh clone
+- [x] Each run folder has config, metrics, samples, environment info and notes
+- [x] TensorBoard shows loss and tokens/s curves
+- [x] Starting loss is about 4.17 and samples clearly improve
+- [x] Noise floor measured over 3 seeds
+- [x] All tests pass
+- [x] First `JOURNAL.md` entries written
+
+**✅ Done (2026-12-12).** Results are in [`JOURNAL.md`](JOURNAL.md) and [`FINDINGS.md`](FINDINGS.md): noise floor ±0.0007 val loss,
+MPS nearly (not bitwise) reproducible, and the Air throttles about 19% after 12 minutes.
 
 ---
 

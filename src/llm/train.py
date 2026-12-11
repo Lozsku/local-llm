@@ -137,7 +137,9 @@ def train(cfg: Config) -> Path:
     wall = time.perf_counter() - t_start
     logger.write("samples.txt", write_samples(model, ds, cfg, device))
 
-    q = max(1, len(tps_history) // 4)
+    # the first interval includes one-off MPS kernel compilation; keep it out of the averages
+    warm = tps_history[1:] or tps_history
+    q = max(1, len(warm) // 4)
     summary = {
         "params": n_params,
         "params_non_embedding": model.num_params(non_embedding=True),
@@ -149,9 +151,10 @@ def train(cfg: Config) -> Path:
         "final_val_loss": ev["val_loss"],
         "best_val_loss": best_val,
         "final_val_bpb": ev["val_bpb"],
-        "tokens_per_sec_mean": sum(tps_history) / max(1, len(tps_history)),
-        "tokens_per_sec_first_quarter": sum(tps_history[:q]) / q,
-        "tokens_per_sec_last_quarter": sum(tps_history[-q:]) / q,
+        "tokens_per_sec_mean": sum(warm) / max(1, len(warm)),
+        "tokens_per_sec_first_interval": tps_history[0] if tps_history else 0.0,
+        "tokens_per_sec_first_quarter": sum(warm[:q]) / q,
+        "tokens_per_sec_last_quarter": sum(warm[-q:]) / q,
         "peak_mem_mb": peak_mem,
         "wall_time_s": wall,
         "device": str(device),
