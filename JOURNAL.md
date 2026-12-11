@@ -82,3 +82,7 @@ What I learned:
   full data look about equally good; loss saw the difference before my eyes could.
 - Back-to-back runs got slower (148k → ~125k tokens/s) because the Mac never cooled down. Fine here, since quality
   is compared at the same number of steps.
+
+**Fix: evaluation now uses the same batches every time** (`eval_ix` in `train.py`, picked once with a fixed seed).
+Check: with learning rate 0 the model never changes, so its score shouldn't either. New version: val 4.5775 at
+steps 0, 10 and 20, identical. Old version: 4.5778, 4.5777, 4.5778. Next: re-measure the noise floor with this fix.

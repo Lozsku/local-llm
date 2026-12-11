@@ -67,22 +67,29 @@ if train_tokens:
     train_data = train_data[:train_tokens]
 
 
-def get_batch(split):
-    """Pick batch_size random windows. y is x shifted by one: the model learns to predict the next token."""
+def get_batch(split, ix=None):
+    """Pick batch_size windows (random unless given). y is x shifted by one: the model learns to predict the next token."""
     data = train_data if split == 'train' else val_data
-    ix = torch.randint(len(data) - block_size, (batch_size,))
+    if ix is None:
+        ix = torch.randint(len(data) - block_size, (batch_size,))
     x = torch.stack([torch.from_numpy(data[i:i + block_size].astype(np.int64)) for i in ix])
     y = torch.stack([torch.from_numpy(data[i + 1:i + 1 + block_size].astype(np.int64)) for i in ix])
     return x.to(device), y.to(device)
 
 
+# evaluation always uses the same windows, so every run is scored on exactly the same text
+g = torch.Generator().manual_seed(0)
+eval_ix = {'train': torch.randint(len(train_data) - block_size, (eval_iters, batch_size), generator=g),
+           'val': torch.randint(len(val_data) - block_size, (eval_iters, batch_size), generator=g)}
+
+
 @torch.no_grad()
 def estimate_loss():
-    """Average loss over several batches, for a less noisy number."""
+    """Average loss over the same eval_iters batches every time."""
     model.eval()
     out = {}
     for split in ['train', 'val']:
-        losses = [model(*get_batch(split))[1].item() for _ in range(eval_iters)]
+        losses = [model(*get_batch(split, ix))[1].item() for ix in eval_ix[split]]
         out[split] = sum(losses) / len(losses)
     model.train()
     return out
