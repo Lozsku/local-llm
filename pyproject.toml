@@ -2,36 +2,5 @@
 name = "local-llm"
 version = "0.1.0"
 description = "A small language model built from scratch on a MacBook Air, one experiment at a time."
-readme = "README.md"
 requires-python = ">=3.12,<3.13"
-dependencies = [
-    "torch",
-    "mlx",
-    "numpy",
-    "pyyaml",
-    "tqdm",
-    "matplotlib",
-    "tensorboard",
-    "datasets",
-    "tokenizers",
-    "tiktoken",
-]
-
-[dependency-groups]
-dev = ["pytest"]
-
-[project.scripts]
-prepare = "llm.data:main"
-train = "llm.train:main"
-sample = "llm.sample:main"
-compare = "llm.compare:main"
-
-[build-system]
-requires = ["hatchling"]
-build-backend = "hatchling.build"
-
-[tool.hatch.build.targets.wheel]
-packages = ["src/llm"]
-
-[tool.pytest.ini_options]
-testpaths = ["tests"]
+dependencies = ["torch", "numpy"]

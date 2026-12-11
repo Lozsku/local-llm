@@ -1,12 +1,7 @@
 __pycache__/
-*.pyc
 .venv/
-media/
 .DS_Store
 
-# datasets and weights stay local
+# downloaded data and trained models stay on this machine
 data/
-checkpoints/
-
-# TensorBoard event files (metrics.jsonl is the committed record)
-experiments/*/tb/
+*.pt
