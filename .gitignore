@@ -3,3 +3,10 @@ __pycache__/
 .venv/
 media/
 .DS_Store
+
+# datasets and weights stay local
+data/
+checkpoints/
+
+# TensorBoard event files (metrics.jsonl is the committed record)
+experiments/*/tb/
