@@ -16,6 +16,7 @@
 </p>
 
 <p align="center">
+  <a href="#-final-plan-at-a-glance">Plan</a> ·
   <a href="#-rules-for-every-experiment">Rules</a> ·
   <a href="#-journaling-system">Journal</a> ·
   <a href="#-checkpoint-0-setup-and-baseline-instrumentation">Checkpoints</a> ·
@@ -29,6 +30,41 @@
 <p align="center">
   <img src="assets/pipeline.png" alt="Pipeline: Data, Tokenizer, Pipeline, Model, Training, Inference, Eval, all feeding JOURNAL.md" width="100%">
 </p>
+
+---
+
+## 🗺️ Final plan at a glance
+
+### Decisions
+
+| Topic | Decision |
+|---|---|
+| Scope | From scratch only. Fine-tuning existing models is left for [future projects](docs/future_projects.md) |
+| Environment | `uv` + Python 3.12, with `uv.lock` committed |
+| First framework | PyTorch (MPS backend). MLX joins in checkpoint 4 for the head-to-head comparison |
+| Tracking | TensorBoard + JSON logs (all local), git commit hash saved with every run |
+| Data | Tiny Shakespeare for debugging, **TinyStories** as the main dataset, a FineWeb-Edu slice later |
+| Model sizes | Ablations at 5–10M parameters; confirm the winners at about 30M |
+| Main metric | Validation **bits per byte (bpb)**, so runs with different tokenizers can be compared |
+
+### The 12 checkpoints
+
+| # | Checkpoint | Deliverable | Key journal questions |
+|---|---|---|---|
+| **0** | Setup and instrumentation | `uv run train --config configs/smoke.yaml`; char-level Shakespeare run whose starting loss is about ln(65) ≈ 4.17 | Reproducible on MPS? Noise floor over 3 seeds? Does heat reduce tokens/s? |
+| **1** | Data | TinyStories statistics and a cleaning script | Does cleaning help? When does more data stop helping? |
+| **2** | Tokenization | Tokenizer comparison table | Chars per token, encoding speed, bpb, embedding share for vocab 512–16k |
+| **3** | Data pipeline | A loader that is never the bottleneck | Context length 128/256/512; random windows vs packing |
+| **4** | Baseline and frameworks | PyTorch vs MLX benchmark table; pick the main framework | Do loss curves match? tokens/s, memory, bf16, compile |
+| **5** | Training dynamics | Your best training recipe | Where is the best learning rate? Which optimizer is fastest? |
+| **6** ★ | Architecture ablations | Ranked ablation table; the v2 model confirmed at 30M | Δ bpb, Δ tokens/s, Δ memory, Δ params per change, and *why* |
+| **7** | Scaling | Log-log scaling plots | Best tokens per parameter vs Chinchilla's 20 |
+| **8** | Inference | Fast generation script and benchmarks | KV cache gain, quantization cost, long-context limits |
+| **9** | Evaluation | Evaluation suite and a report card per model | Does lower bpb mean better stories? |
+| **10** | *Instruction tuning (optional)* | An instruction-following model | Pretrained-only vs instruction-tuned |
+| **11** | Ship and write up | GGUF in Ollama, a serving UI, the final report | What surprised you most? |
+
+The details of each checkpoint follow below.
 
 ---
 
@@ -89,6 +125,28 @@ Tools for tracking:
 | `caffeinate -i` | Stops the Mac from sleeping during runs |
 
 **Deliverable:** a `train.py --config X.yaml` that logs train/val loss, tokens/s, peak memory and samples.
+
+**Steps:**
+
+| Step | What |
+|---|---|
+| 0.1 Environment | `pyproject.toml` with Python 3.12 pinned; `mlx`, `torch`, `numpy`, `pyyaml`, `tensorboard`, `datasets`, `tokenizers`, `tiktoken`, `pytest`; `uv.lock` committed |
+| 0.2 Repo structure | `src/llm/`, `configs/`, `experiments/`, `tests/`, gitignored `data/` and `checkpoints/` |
+| 0.3 Config system | YAML loaded into dataclasses, command-line overrides (`--set model.n_layer=6`), the resolved config saved with every run |
+| 0.4 Experiment folders | `config.yaml`, `metrics.jsonl`, `metrics.json`, `samples.txt`, `env.json` (git hash, versions, chip), prefilled `notes.md` |
+| 0.5 Instrumentation | Train/val loss, bpb, learning rate, gradient norm, tokens/s over time, peak memory; TensorBoard |
+| 0.6 Smoke test | A char-level GPT (about 0.8M parameters) on Tiny Shakespeare. Starting loss ≈ ln(65) ≈ 4.17, falling to about 1.5–2.0 |
+| 0.7 Noise floor | The same seed twice (is MPS deterministic?), then 3 seeds (spread of final loss) |
+| 0.8 Sanity tests | Output shapes, starting loss ≈ ln(vocab size), the model can overfit a single batch |
+
+**Done when:**
+- [ ] `uv run train --config configs/smoke.yaml` works from a fresh clone
+- [ ] Each run folder has config, metrics, samples, environment info and notes
+- [ ] TensorBoard shows loss and tokens/s curves
+- [ ] Starting loss is about 4.17 and samples clearly improve
+- [ ] Noise floor measured over 3 seeds
+- [ ] All tests pass
+- [ ] First `JOURNAL.md` entries written
 
 ---
 
@@ -304,6 +362,12 @@ At the end, combine the winners into your "v2" model and confirm the gains still
 | 4–5 | 6: architecture ablations |
 | 6 | 7–8: scaling and inference |
 | 7 | 9–11: evaluation, instruction tuning, write-up |
+
+---
+
+## 🔭 After this project
+
+More projects in the same style (ML systems, chip design, operating systems, distributed systems, embedded and robotics) are collected in [`docs/future_projects.md`](docs/future_projects.md).
 
 ---
 
