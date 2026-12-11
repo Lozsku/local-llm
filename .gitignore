@@ -2,6 +2,7 @@ __pycache__/
 .venv/
 .DS_Store
 
-# downloaded data and trained models stay on this machine
-data/
+# downloaded data and trained models stay on this machine (only the prepare scripts are committed)
+data/*/*
+!data/*/*.py
 *.pt

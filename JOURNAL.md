@@ -17,7 +17,7 @@ Apple's GPU doesn't always add numbers up in the same order. Far too small to ma
 **Noise floor: different seeds change the final val loss by about ±0.001.**
 So in this setup, a change has to improve val loss by more than about 0.002 to count.
 
-**The fanless Air slows down when it gets hot.** In a 12-minute run (`config/thermal.py`):
+**The fanless Air slows down when it gets hot.** In a 12-minute run (26,000 steps):
 full speed (~160k tokens/s) for the first 1.7 minutes, then steadily slower, down 19% (~129k) at 12.7 minutes.
 - Lesson 1: compare speed with short runs and let the Mac cool down in between.
 - Lesson 2: compare quality at the same number of steps, not the same amount of time.

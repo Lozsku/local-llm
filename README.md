@@ -14,7 +14,7 @@ A small GPT, built from scratch on a MacBook Air (M5, 16 GB). The goal isn't one
 ## Run it
 
 ```bash
-uv run prepare.py                    # download Tiny Shakespeare, turn it into numbers
+uv run data/shakespeare/prepare.py   # download Tiny Shakespeare, turn it into numbers
 uv run train.py                      # train a tiny GPT (about 1 minute)
 uv run sample.py experiments/smoke "ROMEO:"   # generate text
 ```
@@ -23,14 +23,14 @@ Change one setting from the command line, or use a config file:
 
 ```bash
 uv run train.py --seed=2 --out_dir=experiments/seed2
-uv run train.py config/thermal.py
+uv run train.py config/tinystories.py
 ```
 
 ## The code
 
 | File | What it does |
 |---|---|
-| [`prepare.py`](prepare.py) | Downloads the text and turns each character into a number |
+| [`data/<name>/prepare.py`](data) | Downloads a dataset and turns each character into a number |
 | [`model.py`](model.py) | The GPT: embeddings, attention, MLP, transformer blocks |
 | [`train.py`](train.py) | Settings at the top, then the training loop |
 | [`sample.py`](sample.py) | Generates text from a trained model |

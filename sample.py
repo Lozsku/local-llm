@@ -16,7 +16,8 @@ model = GPT(GPTConfig(**checkpoint['config']))
 model.load_state_dict(checkpoint['model'])
 model.eval()
 
-chars = json.load(open('data/shakespeare/meta.json'))['chars']
+dataset = json.load(open(f'{out_dir}/settings.json'))['dataset']
+chars = json.load(open(f'data/{dataset}/meta.json'))['chars']
 stoi = {ch: i for i, ch in enumerate(chars)}
 idx = torch.tensor([[stoi[ch] for ch in prompt]])
 print(''.join(chars[i] for i in model.generate(idx, 500, temperature=0.8)[0].tolist()))

@@ -2,7 +2,7 @@
 Train a small GPT.
 
     uv run train.py                                  # default settings below
-    uv run train.py config/thermal.py                # settings from a file
+    uv run train.py config/tinystories.py            # settings from a file
     uv run train.py --seed=2 --out_dir=experiments/seed2   # change one thing
 """
 import os
@@ -19,6 +19,7 @@ from model import GPT, GPTConfig
 # settings
 out_dir = 'experiments/smoke'
 dataset = 'shakespeare'
+train_tokens = 0       # use only the first N training tokens (0 = all of them)
 seed = 1337
 # model
 block_size = 128
@@ -36,6 +37,7 @@ weight_decay = 0.1
 grad_clip = 1.0
 eval_interval = 250
 eval_iters = 50
+start = '\n'          # generated samples begin with this text
 # -----------------------------------------------------------------------------
 setting_names = [k for k, v in globals().items() if isinstance(v, (int, float, str)) and not k.startswith('_')]
 # override the settings: a config file runs as Python, --key=value changes one setting
@@ -61,6 +63,8 @@ data_dir = os.path.join('data', dataset)
 train_data = np.memmap(os.path.join(data_dir, 'train.bin'), dtype=np.uint16, mode='r')
 val_data = np.memmap(os.path.join(data_dir, 'val.bin'), dtype=np.uint16, mode='r')
 chars = json.load(open(os.path.join(data_dir, 'meta.json')))['chars']
+if train_tokens:
+    train_data = train_data[:train_tokens]
 
 
 def get_batch(split):
@@ -96,7 +100,7 @@ config = GPTConfig(vocab_size=len(chars), block_size=block_size, n_layer=n_layer
                    n_head=n_head, n_embd=n_embd, dropout=dropout)
 model = GPT(config).to(device)
 optimizer = torch.optim.AdamW(model.parameters(), lr=learning_rate, weight_decay=weight_decay)
-print(f"device {device}, {sum(p.numel() for p in model.parameters()):,} parameters")
+print(f"device {device}, {sum(p.numel() for p in model.parameters()):,} parameters, {len(train_data):,} training tokens")
 
 # sanity check: an untrained model guesses every character equally, so loss should be ln(vocab_size)
 losses = estimate_loss()
@@ -104,7 +108,7 @@ print(f"step 0: val loss {losses['val']:.4f} (expected about ln({len(chars)}) = 
 
 log = open(os.path.join(out_dir, 'log.csv'), 'w')
 log.write('step,train_loss,val_loss,tokens_per_sec,minutes\n')
-start = last = time.time()
+t0 = t_last = time.time()
 last_it = 0
 for it in range(1, max_iters + 1):
     for group in optimizer.param_groups:
@@ -121,21 +125,22 @@ for it in range(1, max_iters + 1):
         if device == 'mps':
             torch.mps.synchronize()  # wait for the GPU to finish, so the timing is honest
         now = time.time()
-        tokens_per_sec = (it - last_it) * batch_size * block_size / (now - last)
+        tokens_per_sec = (it - last_it) * batch_size * block_size / (now - t_last)
         losses = estimate_loss()
         print(f"step {it}: train {losses['train']:.4f}, val {losses['val']:.4f}, {tokens_per_sec:,.0f} tokens/s")
-        log.write(f"{it},{losses['train']:.4f},{losses['val']:.4f},{tokens_per_sec:.0f},{(now - start) / 60:.2f}\n")
+        log.write(f"{it},{losses['train']:.4f},{losses['val']:.4f},{tokens_per_sec:.0f},{(now - t0) / 60:.2f}\n")
         log.flush()
-        last, last_it = time.time(), it  # don't count evaluation time as training time
+        t_last, last_it = time.time(), it  # don't count evaluation time as training time
 
-print(f"done in {(time.time() - start) / 60:.1f} minutes")
+print(f"done in {(time.time() - t0) / 60:.1f} minutes")
 
 # save the settings, a sample of generated text and the model
 json.dump(settings, open(os.path.join(out_dir, 'settings.json'), 'w'), indent=2)
 model.eval()
 torch.manual_seed(42)
-start_token = torch.zeros((1, 1), dtype=torch.long, device=device)  # token 0 is the newline character
-text = ''.join(chars[i] for i in model.generate(start_token, 500, temperature=0.8)[0].tolist())
+stoi = {ch: i for i, ch in enumerate(chars)}
+start_ids = torch.tensor([[stoi[ch] for ch in start]], device=device)
+text = ''.join(chars[i] for i in model.generate(start_ids, 500, temperature=0.8)[0].tolist())
 open(os.path.join(out_dir, 'samples.txt'), 'w').write(text)
 print(text)
 torch.save({'model': model.state_dict(), 'config': config.__dict__}, os.path.join(out_dir, 'model.pt'))
