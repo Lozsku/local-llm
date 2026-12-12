@@ -181,7 +181,8 @@ print(f"done in {minutes:.1f} minutes")
 bpb = full_val_bpb()
 print(f"whole val set: {bpb:.4f} bits per byte")
 json.dump({'val_bpb_full': round(bpb, 4), 'params': n_params, 'vocab_params': n_vocab_params,
-           'minutes': round(minutes, 2)}, open(os.path.join(out_dir, 'final.json'), 'w'), indent=2)
+           'minutes': round(minutes, 2), 'gpu_memory_mb': round(torch.mps.driver_allocated_memory() / 1e6)},
+          open(os.path.join(out_dir, 'final.json'), 'w'), indent=2)
 
 # save the settings, a sample of generated text and the model
 json.dump(settings, open(os.path.join(out_dir, 'settings.json'), 'w'), indent=2)
