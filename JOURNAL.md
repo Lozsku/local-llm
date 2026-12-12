@@ -335,3 +335,34 @@ where stories end? Every sample so far says yes: e.g. the BPE 512 sample ends a 
 `<|endoftext|>` and starts a new one with `Once upon a time`. The alternative, windows that each start at a story's
 beginning, needs a list of story starts; with 128-token windows the model would never see the ending of a 210-token
 story. Not run; the samples answer the plan's question.
+
+## Checkpoint 4: PyTorch vs MLX (2026-12-12)
+
+New: `train_mlx.py`, the same GPT and training loop in Apple's **MLX** (v0.32.5), in one file of about 230 lines. Same
+settings, same data, same eval windows (borrowed from PyTorch's random generator), same `log.csv`. What's different:
+- MLX is **lazy**: lines like `loss = step(x, y)` only describe the work. Nothing runs until `mx.eval`.
+- `mx.compile` fuses the whole training step (forward, backward, optimizer) into one GPU program.
+- MLX's fast attention has no dropout, so the framework comparison runs both at `dropout=0`.
+- A gotcha found while writing it: MLX's `AdamW` has `bias_correction=False` by default; PyTorch always corrects.
+  Without `bias_correction=True` the first steps would take much bigger updates, and the curves would differ.
+- Also new in `train.py`: `dtype='bfloat16'` (mixed precision via `torch.autocast`), `compile=True`
+  (`torch.compile`) and `final_exam=False` (skip the whole-val exam, for quick speed tests).
+
+**4.1 Do the two frameworks learn the same?** Tiny model, BPE 4096, 5000 steps, dropout 0, seeds 1337 and 2 in each.
+Random numbers differ between frameworks (init weights, batches), so the curves can't be identical, only the same
+within seed noise.
+
+Predictions, before running:
+- Final exam bpb within 0.005 between frameworks, the same as between seeds.
+- Dropout 0 is slightly better than 0.1 here (0.822): the model reads each token once, so there is nothing to overfit.
+- MLX is about 1.5× faster on this tiny model (its first test showed 207k vs 115k tokens/s).
+
+**4.2 Speed** at three sizes: tiny (4 layers, 128 wide, 1.9M parameters), small (6 layers, 256 wide, 6.8M) and
+medium (8 layers, 384 wide, 17.3M). Each 300 steps, tokens/s measured over the last 100. PyTorch: fp32, bf16,
+torch.compile. MLX: compiled fp32, bf16, and not compiled. Runs alternate between frameworks so both get the same heat.
+
+Predictions, before running:
+- MLX wins at every size, by less as the model grows (big matrix multiplies are fast in both; MLX's advantage is
+  less overhead per operation): ~1.7× tiny, ~1.2× medium.
+- bf16 helps both at medium size (~1.3×) and does little for tiny (overhead dominates there).
+- `torch.compile` on MPS gives ~1.2×; uncompiled MLX loses ~30% of its speed.
