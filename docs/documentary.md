@@ -22,7 +22,8 @@ Each chapter has: **the hook** (the question that opens it), **what happened**, 
 | 2026-12-12 | Our own BPE tokenizer: the 35-character token | `76f367d` |
 | 2026-12-12 | Split into words first; our 50 lines match Hugging Face's tokenizer | `a538115` |
 | 2026-12-12 | Vocabulary size: 1.26 → 0.80 bits per byte, bigger keeps winning | `0dfad41` |
-| 2026-12-12 | Checkpoint 3: the profiler's false alarm; longer context loses | (this commit) |
+| 2026-12-12 | Checkpoint 3: the profiler's false alarm; longer context loses | `ef80435` |
+| 2026-12-12 | Checkpoint 4: the same model in MLX learns the same, 1.7× faster | (this commit) |
 
 ---
 
@@ -214,6 +215,43 @@ byte · 55% slower · 3× memory.
 **Visuals.**
 - [`media/cp3-context-length.png`](media/cp3-context-length.png): four lines, the longest window on top (worst)
 - Idea: a split screen of a profiler table with the "guilty" line highlighted, then the stopwatch on the real cost
+
+---
+
+## Chapter 4: Two engines
+
+**The hook.** The same model can be written in different frameworks. PyTorch is what the world uses; MLX is Apple's
+own, built for this chip. Same math: do they really give the same model, and which is faster?
+
+**What happened.** The whole model and training loop were rewritten in MLX: about 230 lines, side by side with the
+PyTorch version. MLX works differently: it's lazy (it writes down the work and runs it only when asked) and it can
+compile a whole training step into one program for the GPU.
+
+**The gotcha.** Reading MLX's documentation turned up a trap: its AdamW optimizer skips "bias correction" by default,
+which PyTorch always does. One flag, and without it the two models would have learned differently from step one.
+
+**The result.** Four runs, two per framework: the loss curves lie on top of each other, and the final scores agree
+within 0.002. Then the race: three model sizes, six settings. MLX: **1.7× faster at every size**. With 16-bit math,
+up to 2.4×. PyTorch's own compiler barely helped (1.1×).
+
+**The bonus.** Turning dropout off (needed for a fair comparison, because MLX's attention has no dropout) made the
+model better: 0.822 → 0.800. When every sentence is read once, there's nothing to memorize, so dropout just slows learning.
+
+**Numbers for the screen.** 230 lines · curves within 0.002 · 1.7× faster · 2.4× with bf16 · torch.compile 1.1× ·
+dropout off: 0.822 → 0.800.
+
+**Visuals.**
+- [`media/cp4-torch-vs-mlx.png`](media/cp4-torch-vs-mlx.png): four curves, two frameworks, one line
+- [`media/cp4-speed.png`](media/cp4-speed.png): the race, blue bars (PyTorch) vs amber bars (MLX)
+- Idea: the two source files side by side, scrolling together, the same model in two languages
+
+**After checkpoint 4** (BPE 4096, dropout 0, MLX, 2.3 minutes):
+```
+Once upon a time, there was a little bird named Timmy. Timmy was very excited to fly far away. He wanted to fly,
+but he could not.
+One day, Timmy saw a big tree. He thought, "Did I can whistle with this big, red ball?" He looked at the ball and
+laughed.
+```
 
 ---
 

@@ -357,6 +357,25 @@ Predictions, before running:
 - Dropout 0 is slightly better than 0.1 here (0.822): the model reads each token once, so there is nothing to overfit.
 - MLX is about 1.5× faster on this tiny model (its first test showed 207k vs 115k tokens/s).
 
+Results:
+
+| run | final exam bpb | tokens/s | minutes | memory |
+|---|---|---|---|---|
+| PyTorch, seed 1337 | 0.8007 | 96k | 3.4 | 1,167 MB (driver allocated) |
+| PyTorch, seed 2 | 0.8003 | 96k | 3.7 | 1,167 MB |
+| MLX, seed 1337 | 0.7997 | 155k | 2.3 | 690 MB (peak) |
+| MLX, seed 2 | 0.7988 | 156k | 2.3 | 690 MB |
+
+![PyTorch vs MLX loss curves](docs/media/cp4-torch-vs-mlx.png)
+
+- **The frameworks learn the same.** All four runs fall within 0.002 bpb, and the curves lie on top of each other.
+  MLX is 0.001 lower on average, inside the noise. No bug to hunt this time: the `bias_correction` gotcha was caught
+  by reading the docs before running.
+- **MLX is 1.6× faster** on this model (predicted 1.5×), and needs less memory, though the two numbers measure
+  different things (PyTorch: everything the Metal driver holds, including its cache; MLX: the peak actually used).
+- **Dropout 0 beats 0.1 by 0.022** (0.800 vs 0.822), more than predicted. When every token is read once, there is
+  nothing to memorize, so dropout only slows learning. A checkpoint 5 finding, found early.
+
 **4.2 Speed** at three sizes: tiny (4 layers, 128 wide, 1.9M parameters), small (6 layers, 256 wide, 6.8M) and
 medium (8 layers, 384 wide, 17.3M). Each 300 steps, tokens/s measured over the last 100. PyTorch: fp32, bf16,
 torch.compile. MLX: compiled fp32, bf16, and not compiled. Runs alternate between frameworks so both get the same heat.
@@ -366,3 +385,38 @@ Predictions, before running:
   less overhead per operation): ~1.7× tiny, ~1.2× medium.
 - bf16 helps both at medium size (~1.3×) and does little for tiny (overhead dominates there).
 - `torch.compile` on MPS gives ~1.2×; uncompiled MLX loses ~30% of its speed.
+
+Results (tokens/s over the last 100 of 300 steps; speed relative to PyTorch fp32 at the same size):
+
+| | tiny 1.9M | small 6.9M | medium 17.4M |
+|---|---|---|---|
+| PyTorch fp32 | 105k (1.00×) | 32k (1.00×) | 13.6k (1.00×) |
+| PyTorch + `torch.compile` | 1.11× | 1.14× | 1.07× |
+| PyTorch bf16 (autocast) | 1.23× | 1.65× | 1.48× |
+| MLX, not compiled | 1.25× | 1.22× | 1.25× |
+| MLX fp32, compiled | **1.78×** | **1.64×** | **1.70×** |
+| MLX bf16, compiled | 2.00× | 2.41× | 1.93× |
+| memory, PyTorch fp32 / MLX fp32 / MLX bf16 | 1.2 / 0.7 / 0.5 GB | 1.2 / 1.8 / 1.1 GB | 2.3 / 2.9 / 1.7 GB |
+
+![speed chart](docs/media/cp4-speed.png) (drawn by `docs/media/cp4_speed.py`)
+
+- **MLX is about 1.7× faster at every size.** I predicted its lead would shrink as the model grows; it didn't
+  (1.78, 1.64, 1.70). So it isn't only less overhead per operation: its GPU kernels are faster on this chip too.
+- **Even uncompiled MLX beats PyTorch** (1.22-1.25×). Compiling adds another ~35% (predicted 30%).
+- **`torch.compile` barely helps on MPS** (1.07-1.14×, predicted 1.2×), and its first 100 steps were slower than
+  no compile at all while it built its kernels.
+- **bf16 helps more than predicted**, even for tiny (PyTorch 1.23×). The best is MLX bf16: 1.9-2.4× PyTorch fp32.
+  Its loss isn't checked here: MLX bf16 stores the *whole* model in 16 bits, PyTorch's autocast keeps fp32 weights.
+  Whether pure bf16 trains as well is a checkpoint 5 question.
+- Memory can't be compared across frameworks (different measures, see 4.1), but within MLX, bf16 cuts it ~40%.
+- Thermal note: the 18 runs alternated frameworks; each lasted under 2 minutes, inside the full-speed window
+  from checkpoint 0.
+- What these numbers mean in practice: the medium model (17M) on MLX bf16 does 26k tokens/s, so a 5000-step run
+  takes about 13 minutes.
+
+Lessons:
+- Same model, same math, same results, but 1.7× apart in speed. The framework matters on Apple silicon.
+- Measure warm-up separately: compile and MPS kernel set-up make the first interval misleading.
+
+**Decision (proposed, needs your OK):** MLX becomes the main framework from checkpoint 5: 1.7× faster means 1.7×
+more experiments per day. `train.py` (PyTorch) stays as the reference, since most tutorials and papers use it.
