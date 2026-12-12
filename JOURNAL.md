@@ -420,3 +420,37 @@ Lessons:
 
 **Decision (proposed, needs your OK):** MLX becomes the main framework from checkpoint 5: 1.7× faster means 1.7×
 more experiments per day. `train.py` (PyTorch) stays as the reference, since most tutorials and papers use it.
+
+## Checkpoint 5: Training dynamics (2026-12-12)
+
+**MLX is now the main framework** (decision from checkpoint 4, agreed). `train.py` stays as the PyTorch reference.
+Baseline: tiny model (1.9M), BPE 4096, 5000 steps × 32 × 128, dropout 0 (now in `config/tinystories.py`), AdamW
+lr 1e-3 with cosine decay to 1e-4, warmup 100, weight decay 0.1, clipping at 1.0. Checkpoint 4: **0.7997 bpb**
+(seed noise about 0.001). Every experiment changes exactly one of these.
+
+New settings in `train_mlx.py`, each a few lines:
+- `grad_norm_max` in `log.csv`: the largest gradient norm (before clipping) since the last log line. Spikes show up here.
+- `schedule`: `cosine`, `constant`, or `wsd` (warmup, stable, then a straight line down over the last 20%).
+- `optimizer_name`: `adamw`, `lion` (only keeps the *sign* of the update, so every weight moves by the same amount),
+  or `muon` (for the weight matrices inside the blocks; it orthogonalizes each update so no single direction
+  dominates. Embeddings, output layer, biases and LayerNorms stay on AdamW). Both come with MLX.
+- `scaled_init`: GPT-2's trick: the two layers in each block that write back into the residual start smaller,
+  std 0.02/√(2·layers), so the residual doesn't grow with depth.
+- Side note: an early smoke test silently ran AdamW instead of Lion, the zsh word-splitting trap again (the whole
+  `$o` became one setting's value). `train_mlx.py` now rejects unknown optimizer or schedule names.
+
+Predictions, before running (all 5000 steps, one change each):
+- **Baseline rerun** gives exactly 0.7997. The gradient norm is largest early (2-3) and settles below 1, so clipping
+  at 1.0 only acts in the first few hundred steps.
+- **Learning rate** (3e-4, 1e-3, 2e-3, 3e-3, 6e-3, 1e-2; min_lr = lr/10): a U-shape. Best at 2e-3 to 3e-3 (about
+  0.79): small models take high rates. 3e-4 clearly worse (about 0.85). 1e-2 spikes and is worse than 1e-3.
+- **Schedule**: constant is worst (+0.02, it never slows down to settle). WSD ≈ cosine (within 0.005).
+- **Warmup** 0 / 1000: no warmup changes little for a 4-layer model; 1000 is slightly worse (+0.005, it spends
+  20% of training at a low rate).
+- **Optimizer**: Muon (lr 0.01 / 0.02 / 0.04) is best, about 0.02 lower than AdamW. Lion (lr 1e-4 / 3e-4) at its
+  best ties AdamW.
+- **Batch size** at the same 20M tokens: 16 × 10,000 steps, 64 × 2,500, 128 × 1,250 (same lr). More, smaller steps
+  win: 16 is best, 128 worst (about +0.05).
+- **No gradient clipping**: within noise. A tiny model has no spikes to clip.
+- **No weight decay**: within noise. Every token is read once, so there is nothing to overfit.
+- **Scaled init**: within noise at 4 layers.
