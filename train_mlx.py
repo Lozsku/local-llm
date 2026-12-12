@@ -208,7 +208,9 @@ adamw = optim.AdamW(learning_rate=learning_rate, weight_decay=weight_decay, bias
 if optimizer_name == 'lion':
     optimizer = optim.Lion(learning_rate=learning_rate, weight_decay=weight_decay)
 elif optimizer_name == 'muon':
-    muon = optim.Muon(learning_rate=muon_lr, weight_decay=weight_decay)
+    # no weight decay for Muon: MLX adds it to the gradient *before* Muon normalizes the update, and at 0.1 it
+    # drowned the real gradient (checkpoint 5: 1.13 bpb with it, see JOURNAL.md)
+    muon = optim.Muon(learning_rate=muon_lr, weight_decay=0.0)
     optimizer = optim.MultiOptimizer([muon, adamw], [lambda path, p: 'blocks' in path and p.ndim == 2])
 else:
     optimizer = adamw
