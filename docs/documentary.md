@@ -21,7 +21,7 @@ Each chapter has: **the hook** (the question that opens it), **what happened**, 
 | 2026-12-12 | Noise floor re-measured: 0.017 → 0.003; old results re-graded | `9cb9933` |
 | 2026-12-12 | Our own BPE tokenizer: the 35-character token | `76f367d` |
 | 2026-12-12 | Split into words first; our 50 lines match Hugging Face's tokenizer | `a538115` |
-| 2026-12-12 | Vocabulary size: 1.26 → 0.80 bits per byte, bigger keeps winning | `cfe6b16` |
+| 2026-12-12 | Vocabulary size: 1.26 → 0.80 bits per byte, bigger keeps winning | `0dfad41` |
 | 2026-12-12 | Checkpoint 3: the profiler's false alarm; longer context loses | (this commit) |
 
 ---
