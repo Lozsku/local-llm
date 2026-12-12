@@ -668,3 +668,43 @@ Lessons:
 **Decision:** v2 with tied embeddings is the new default in `train_mlx.py` (RoPE, RMSNorm, SwiGLU, no biases,
 QK-norm, tied). 1,316,224 parameters, **0.701 bpb**. Baseline for checkpoint 7. GQA and the depth/width question are
 revisited when the model grows (checkpoint 7) and when generation speed matters (checkpoint 8).
+
+## Checkpoint 7: Scaling (2026-12-13)
+
+Model: the checkpoint 6 v2 (RoPE, RMSNorm, SwiGLU, no bias, QK-norm, tied), training recipe from checkpoint 5.
+
+**More data first.** The 5,000-step runs used 25M training tokens, not enough for long runs. `prepare_bpe.py` now
+takes a size: `prepare_bpe.py 4096 1000` encodes 1B characters into `data/ts-bpe4096-1000M` (253M tokens, 48 s).
+Same merges (learned on the same first 10M characters) and a byte-identical val set, so scores stay comparable.
+(Fix on the way: the encoder collected all ids as Python ints, about 9 GB for 253M tokens; it now keeps uint16 arrays
+per 10M-character chunk.)
+
+**The sizes** (heads of 64 from 192 wide; measured over 80 steps, fp32, cool Mac):
+
+| Name | Layers × width × heads | Parameters | Tokens/s | 5,000 steps |
+|---|---|---|---|---|
+| 1.3M | 4 × 128 × 4 | 1,316,224 | 176k | 2 min |
+| 3.4M | 6 × 192 × 3 | 3,443,904 | 81k | 4 min |
+| 7.4M | 8 × 256 × 4 | 7,378,176 | 45k | 8 min |
+| 11M | 8 × 320 × 5 | 11,168,064 | 29k | 12 min |
+| 19M | 10 × 384 × 6 | 19,276,928 | 20k | 17 min |
+| 31M | 12 × 448 × 7 | 30,835,136 | 12k | 28 min |
+
+(40M, 12 × 512, ran at 11k tokens/s: about 30 minutes per 20M tokens. Left out; 31M is the top.)
+
+**7.1 Size at a fixed amount of data**: every size for 5,000 steps (20.5M tokens). Same recipe for every size
+(Muon 0.02 is meant to carry over between widths; AdamW 6e-3 may be too high for the big ones, a caveat to check if
+a point falls off the line).
+
+**7.2 Size at a fixed amount of compute** (IsoFLOP): compute ≈ 6 × parameters × tokens. Budget = the 11M model on
+20.5M tokens = 1.37e15 FLOPs. Every size gets that budget: the 1.3M model reads 174M tokens (42,400 steps), the 31M
+model only 7.4M (1,810 steps). Chinchilla's rule (about 20 tokens per parameter) says the best size for this budget is
+√(1.37e15 / 120) ≈ **3.4M parameters on 68M tokens**.
+
+Predictions, before running:
+- 7.1: bigger is better but with shrinking returns, because the big models see far too little data for their size
+  (the 31M model gets 0.7 tokens per parameter): 1.3M 0.70 · 3.4M 0.64 · 7.4M 0.60 · 11M 0.59 · 19M 0.58 · 31M 0.58.
+  On log-log axes: straight for the small ones, then bending flat.
+- 7.2: a U-shape. Best at 3.4M or 7.4M (10-30 tokens per parameter, near Chinchilla), around 0.60. The 1.3M model
+  is too small even with 174M tokens (~0.66) and the 31M model too undertrained (~0.66).
+- Samples: characters keep their names for a whole story from about 7M parameters.
