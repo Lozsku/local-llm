@@ -14,6 +14,7 @@ from ast import literal_eval
 import numpy as np
 import torch
 from model import GPT, GPTConfig
+from bpe import Tokenizer
 
 # -----------------------------------------------------------------------------
 # settings
@@ -62,7 +63,21 @@ os.makedirs(out_dir, exist_ok=True)
 data_dir = os.path.join('data', dataset)
 train_data = np.memmap(os.path.join(data_dir, 'train.bin'), dtype=np.uint16, mode='r')
 val_data = np.memmap(os.path.join(data_dir, 'val.bin'), dtype=np.uint16, mode='r')
-chars = json.load(open(os.path.join(data_dir, 'meta.json')))['chars']
+meta = json.load(open(os.path.join(data_dir, 'meta.json')))
+if 'chars' in meta:  # one token per character
+    chars = meta['chars']
+    vocab_size = len(chars)
+    stoi = {ch: i for i, ch in enumerate(chars)}
+    encode = lambda s: [stoi[ch] for ch in s]
+    decode = lambda ids: ''.join(chars[i] for i in ids)
+    token_bytes = [len(ch.encode('utf-8')) for ch in chars]
+else:                # our BPE, from prepare_bpe.py
+    tok = Tokenizer(meta['pattern'], meta['merges'])
+    vocab_size = meta['vocab_size']
+    encode, decode = tok.encode, tok.decode
+    token_bytes = [len(tok.vocab[i]) for i in range(vocab_size)]
+# how many bytes of text each token stands for, to turn loss per token into bits per byte
+token_bytes = torch.tensor(token_bytes, dtype=torch.float32, device=device)
 if train_tokens:
     train_data = train_data[:train_tokens]
 
@@ -81,6 +96,8 @@ def get_batch(split, ix=None):
 g = torch.Generator().manual_seed(0)
 eval_ix = {'train': torch.randint(len(train_data) - block_size, (eval_iters, batch_size), generator=g),
            'val': torch.randint(len(val_data) - block_size, (eval_iters, batch_size), generator=g)}
+# bits per byte = loss per token (in nats) / ln(2) / bytes per token. Unlike loss, it compares across tokenizers.
+val_bytes_per_token = torch.stack([token_bytes[get_batch('val', ix)[1]].mean() for ix in eval_ix['val']]).mean().item()
 
 
 @torch.no_grad()
@@ -92,7 +109,22 @@ def estimate_loss():
         losses = [model(*get_batch(split, ix))[1].item() for ix in eval_ix[split]]
         out[split] = sum(losses) / len(losses)
     model.train()
+    out['bpb'] = out['val'] / math.log(2) / val_bytes_per_token
     return out
+
+
+@torch.no_grad()
+def full_val_bpb():
+    """The final exam: bits per byte over the whole val set, cut into windows of block_size, 64 at a time."""
+    model.eval()
+    starts = range(0, len(val_data) - block_size - 1, block_size)
+    bits = nbytes = 0
+    for i in range(0, len(starts), 64):
+        x, y = get_batch('val', starts[i:i + 64])
+        bits += model(x, y)[1].item() * y.numel() / math.log(2)  # mean loss x tokens = total loss
+        nbytes += token_bytes[y].sum().item()
+    model.train()
+    return bits / nbytes
 
 
 def get_lr(it):
@@ -103,18 +135,21 @@ def get_lr(it):
     return min_lr + 0.5 * (1 + math.cos(math.pi * progress)) * (learning_rate - min_lr)
 
 
-config = GPTConfig(vocab_size=len(chars), block_size=block_size, n_layer=n_layer,
+config = GPTConfig(vocab_size=vocab_size, block_size=block_size, n_layer=n_layer,
                    n_head=n_head, n_embd=n_embd, dropout=dropout)
 model = GPT(config).to(device)
 optimizer = torch.optim.AdamW(model.parameters(), lr=learning_rate, weight_decay=weight_decay)
-print(f"device {device}, {sum(p.numel() for p in model.parameters()):,} parameters, {len(train_data):,} training tokens")
+n_params = sum(p.numel() for p in model.parameters())
+n_vocab_params = 2 * vocab_size * n_embd  # token embedding + output layer, the parts that grow with the vocabulary
+print(f"device {device}, {n_params:,} parameters ({n_vocab_params / n_params:.0%} in the vocabulary layers), "
+      f"{len(train_data):,} training tokens")
 
 # sanity check: an untrained model guesses every character equally, so loss should be ln(vocab_size)
 losses = estimate_loss()
-print(f"step 0: val loss {losses['val']:.4f} (expected about ln({len(chars)}) = {math.log(len(chars)):.4f})")
+print(f"step 0: val loss {losses['val']:.4f} (expected about ln({vocab_size}) = {math.log(vocab_size):.4f})")
 
 log = open(os.path.join(out_dir, 'log.csv'), 'w')
-log.write('step,train_loss,val_loss,tokens_per_sec,minutes\n')
+log.write('step,train_loss,val_loss,val_bpb,tokens_per_sec,minutes\n')
 t0 = t_last = time.time()
 last_it = 0
 for it in range(1, max_iters + 1):
@@ -134,20 +169,26 @@ for it in range(1, max_iters + 1):
         now = time.time()
         tokens_per_sec = (it - last_it) * batch_size * block_size / (now - t_last)
         losses = estimate_loss()
-        print(f"step {it}: train {losses['train']:.4f}, val {losses['val']:.4f}, {tokens_per_sec:,.0f} tokens/s")
-        log.write(f"{it},{losses['train']:.4f},{losses['val']:.4f},{tokens_per_sec:.0f},{(now - t0) / 60:.2f}\n")
+        print(f"step {it}: train {losses['train']:.4f}, val {losses['val']:.4f} ({losses['bpb']:.4f} bpb), "
+              f"{tokens_per_sec:,.0f} tokens/s")
+        log.write(f"{it},{losses['train']:.4f},{losses['val']:.4f},{losses['bpb']:.4f},{tokens_per_sec:.0f},"
+                  f"{(now - t0) / 60:.2f}\n")
         log.flush()
         t_last, last_it = time.time(), it  # don't count evaluation time as training time
 
-print(f"done in {(time.time() - t0) / 60:.1f} minutes")
+minutes = (time.time() - t0) / 60
+print(f"done in {minutes:.1f} minutes")
+bpb = full_val_bpb()
+print(f"whole val set: {bpb:.4f} bits per byte")
+json.dump({'val_bpb_full': round(bpb, 4), 'params': n_params, 'vocab_params': n_vocab_params,
+           'minutes': round(minutes, 2)}, open(os.path.join(out_dir, 'final.json'), 'w'), indent=2)
 
 # save the settings, a sample of generated text and the model
 json.dump(settings, open(os.path.join(out_dir, 'settings.json'), 'w'), indent=2)
 model.eval()
 torch.manual_seed(42)
-stoi = {ch: i for i, ch in enumerate(chars)}
-start_ids = torch.tensor([[stoi[ch] for ch in start]], device=device)
-text = ''.join(chars[i] for i in model.generate(start_ids, 500, temperature=0.8)[0].tolist())
+start_ids = torch.tensor([encode(start)], device=device)
+text = decode(model.generate(start_ids, 500, temperature=0.8)[0].tolist())
 open(os.path.join(out_dir, 'samples.txt'), 'w').write(text)
 print(text)
 torch.save({'model': model.state_dict(), 'config': config.__dict__}, os.path.join(out_dir, 'model.pt'))
