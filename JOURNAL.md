@@ -509,3 +509,13 @@ higher rates, while it is known to beat AdamW on small GPTs. Debugging:
 
 Prediction for the rerun (Muon lr 0.01 / 0.02 / 0.04, before running): Muon beats AdamW at the same 1e-3 baseline
 by about 0.03, best at 0.02, about 0.77.
+
+Result: **Muon 0.7487 / 0.7476 / 0.7707** at lr 0.01 / 0.02 / 0.04. The best optimizer by far: −0.052 vs the
+baseline, and 0.017 better than AdamW at its own best learning rate. Better than predicted (0.77).
+One flag in someone else's code was the difference between "worst" and "best".
+
+**5.10 The combined recipe.** The winners together: Muon 0.02 for the matrices, AdamW at lr 6e-3 (min 6e-4) for the
+rest, WSD schedule, no weight decay. Batch stays 32 (16 is better but takes twice as long). Two seeds.
+
+Prediction, before running: the gains overlap (the higher rate and WSD both fix "learning rate too low"; Muon
+already ignores AdamW's rate for most weights), so they don't add up: about 0.735, not 0.80 − 0.13.
