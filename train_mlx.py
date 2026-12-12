@@ -1,6 +1,7 @@
 """
 The same GPT and the same training as model.py + train.py, written in Apple's MLX instead of PyTorch.
 It takes the same settings and writes the same log.csv, so runs from both can be plotted together.
+Since checkpoint 5 this is the main training script (MLX was 1.7x faster); train.py stays as the PyTorch reference.
 
     uv run train_mlx.py config/tinystories.py --out_dir=experiments/mlx
 
@@ -39,8 +40,12 @@ max_iters = 2000
 learning_rate = 1e-3
 min_lr = 1e-4
 warmup_iters = 100
+schedule = 'cosine'    # 'cosine', 'constant', or 'wsd' (warmup, stable, then straight down over the last 20%)
+optimizer_name = 'adamw'  # 'adamw', 'lion', or 'muon' (Muon for the matrices inside the blocks, AdamW for the rest)
+muon_lr = 0.02         # Muon's own learning rate
 weight_decay = 0.1
-grad_clip = 1.0
+grad_clip = 1.0        # 0 = no clipping
+scaled_init = False    # GPT-2: layers that write into the residual start smaller, std 0.02 / sqrt(2 * n_layer)
 eval_interval = 250
 eval_iters = 50
 start = '\n'
@@ -60,6 +65,7 @@ for arg in sys.argv[1:]:
     else:
         exec(open(arg).read())
 settings = {k: globals()[k] for k in setting_names if k in globals()}
+assert optimizer_name in ('adamw', 'lion', 'muon') and schedule in ('cosine', 'constant', 'wsd')
 # -----------------------------------------------------------------------------
 
 
@@ -168,21 +174,46 @@ def full_val_bpb():
 
 
 def get_lr(it):
+    """Linear warmup, then constant, wsd or cosine decay from learning_rate down to min_lr."""
     if it < warmup_iters:
         return learning_rate * (it + 1) / warmup_iters
+    if schedule == 'constant':
+        return learning_rate
     progress = (it - warmup_iters) / (max_iters - warmup_iters)
+    if schedule == 'wsd':
+        return learning_rate - max(0, (progress - 0.8) / 0.2) * (learning_rate - min_lr)
     return min_lr + 0.5 * (1 + math.cos(math.pi * progress)) * (learning_rate - min_lr)
 
 
 model = GPT(vocab_size)
-# the same start as model.py: small random weights (std 0.02), biases at zero
-model.update(tree_map_with_path(
-    lambda path, p: mx.zeros_like(p) if path.endswith('bias') else
-    (mx.random.normal(p.shape) * 0.02 if path.endswith('weight') and 'ln' not in path else p), model.parameters()))
+
+
+def init(path, p):
+    """The same start as model.py: small random weights (std 0.02), biases at zero, LayerNorm untouched."""
+    if path.endswith('bias'):
+        return mx.zeros_like(p)
+    if 'ln' in path:
+        return p
+    std = 0.02
+    if scaled_init and path.endswith(('attn.proj.weight', 'fc_proj.weight')):
+        std = 0.02 / math.sqrt(2 * n_layer)  # each block adds to the residual twice; keep the sum from growing
+    return mx.random.normal(p.shape) * std
+
+
+model.update(tree_map_with_path(init, model.parameters()))
 if dtype == 'bfloat16':
     model.set_dtype(mx.bfloat16)
 # bias_correction=True to match PyTorch's AdamW (MLX's default is False)
-optimizer = optim.AdamW(learning_rate=learning_rate, weight_decay=weight_decay, bias_correction=True)
+adamw = optim.AdamW(learning_rate=learning_rate, weight_decay=weight_decay, bias_correction=True)
+if optimizer_name == 'lion':
+    optimizer = optim.Lion(learning_rate=learning_rate, weight_decay=weight_decay)
+elif optimizer_name == 'muon':
+    muon = optim.Muon(learning_rate=muon_lr, weight_decay=weight_decay)
+    optimizer = optim.MultiOptimizer([muon, adamw], [lambda path, p: 'blocks' in path and p.ndim == 2])
+else:
+    optimizer = adamw
+optimizers = optimizer.optimizers if optimizer_name == 'muon' else [optimizer]
+peak_lrs = [o.learning_rate.item() for o in optimizers]  # the schedule scales each one's own learning rate
 n_params = sum(p.size for _, p in tree_flatten(model.parameters()))
 print(f"MLX {mx.default_device()}, {n_params:,} parameters, {len(train_data):,} training tokens")
 
@@ -191,9 +222,9 @@ state = [model.state, optimizer.state, mx.random.state]
 
 def step(x, y):
     loss, grads = nn.value_and_grad(model, loss_fn)(model, x, y)
-    grads, _ = optim.clip_grad_norm(grads, grad_clip)
+    grads, grad_norm = optim.clip_grad_norm(grads, grad_clip or 1e9)  # the norm before clipping
     optimizer.update(model, grads)
-    return loss
+    return loss, grad_norm
 
 
 if compile:
@@ -202,25 +233,28 @@ if compile:
 losses = estimate_loss()
 print(f"step 0: val loss {losses['val']:.4f} (expected about ln({vocab_size}) = {math.log(vocab_size):.4f})")
 log = open(os.path.join(out_dir, 'log.csv'), 'w')
-log.write('step,train_loss,val_loss,val_bpb,tokens_per_sec,minutes\n')
+log.write('step,train_loss,val_loss,val_bpb,grad_norm_max,tokens_per_sec,minutes\n')
 mx.reset_peak_memory()
 t0 = t_last = time.time()
 last_it = 0
+grad_norm_max = 0.0    # the biggest gradient since the last log line: spikes show up here
 for it in range(1, max_iters + 1):
-    optimizer.learning_rate = get_lr(it - 1)
-    loss = step(*get_batch('train'))
-    mx.eval(state)  # lazy until here: now the GPU actually runs the step
+    for o, peak in zip(optimizers, peak_lrs):
+        o.learning_rate = peak * get_lr(it - 1) / learning_rate
+    loss, grad_norm = step(*get_batch('train'))
+    mx.eval(state, grad_norm)  # lazy until here: now the GPU actually runs the step
+    grad_norm_max = max(grad_norm_max, grad_norm.item())
 
     if it % eval_interval == 0 or it == max_iters:
         now = time.time()
         tokens_per_sec = (it - last_it) * batch_size * block_size / (now - t_last)
         losses = estimate_loss()
         print(f"step {it}: train {losses['train']:.4f}, val {losses['val']:.4f} ({losses['bpb']:.4f} bpb), "
-              f"{tokens_per_sec:,.0f} tokens/s")
-        log.write(f"{it},{losses['train']:.4f},{losses['val']:.4f},{losses['bpb']:.4f},{tokens_per_sec:.0f},"
-                  f"{(now - t0) / 60:.2f}\n")
+              f"grad norm max {grad_norm_max:.2f}, {tokens_per_sec:,.0f} tokens/s")
+        log.write(f"{it},{losses['train']:.4f},{losses['val']:.4f},{losses['bpb']:.4f},{grad_norm_max:.3f},"
+                  f"{tokens_per_sec:.0f},{(now - t0) / 60:.2f}\n")
         log.flush()
-        t_last, last_it = time.time(), it
+        t_last, last_it, grad_norm_max = time.time(), it, 0.0
 
 minutes = (time.time() - t0) / 60
 peak_mb = mx.get_peak_memory() / 1e6

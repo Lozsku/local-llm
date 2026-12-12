@@ -5,3 +5,4 @@ out_dir = 'experiments/tinystories'
 max_iters = 5000       # 5000 steps x 32 x 128 = 20M tokens, about 3.5 minutes
 eval_interval = 500
 start = 'Once upon a time'
+dropout = 0.0          # checkpoint 4: dropout only slowed learning when every token is read once
