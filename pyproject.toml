@@ -3,4 +3,8 @@ name = "local-llm"
 version = "0.1.0"
 description = "A small language model built from scratch on a MacBook Air, one experiment at a time."
 requires-python = ">=3.12,<3.13"
-dependencies = ["torch", "numpy"]
+dependencies = [
+    "torch",
+    "numpy",
+    "matplotlib>=3.11.2",
+]

@@ -34,8 +34,10 @@ uv run train.py config/tinystories.py
 | [`model.py`](model.py) | The GPT: embeddings, attention, MLP, transformer blocks |
 | [`train.py`](train.py) | Settings at the top, then the training loop |
 | [`sample.py`](sample.py) | Generates text from a trained model |
+| [`plot.py`](plot.py) | Draws train and val loss for one or more runs |
 | [`config/`](config) | Small files that change a few settings for one experiment |
 | [`JOURNAL.md`](JOURNAL.md) | What I tried, what happened, what I learned |
+| [`docs/documentary.md`](docs/documentary.md) | The story so far, with charts and samples, for a documentary video |
 
 Each run saves `settings.json`, `log.csv` and `samples.txt` in `experiments/<name>/`.
 
