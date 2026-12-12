@@ -295,3 +295,7 @@ Predictions, before running:
 - 1024 may even be a little worse: a batch of only 4 windows gives noisier gradients.
 - Speed: attention costs grow with the window, so 1024 is about 30% slower per token than 128.
 - Memory grows with the window (attention scores are window × window per sequence).
+
+Control run, added after seeing the results (prediction before running it): context 128 with batch 8, the same
+8 windows per step as the 512 run but 4× fewer tokens. If the small batch is what hurt, this run is worse than
+512 (above 0.854 bpb): with the same number of windows, longer context then helps.
