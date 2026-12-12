@@ -454,3 +454,58 @@ Predictions, before running (all 5000 steps, one change each):
 - **No gradient clipping**: within noise. A tiny model has no spikes to clip.
 - **No weight decay**: within noise. Every token is read once, so there is nothing to overfit.
 - **Scaled init**: within noise at 4 layers.
+
+Results (final exam bpb; baseline 0.7998; noise about 0.001):
+
+| experiment | bpb | vs baseline | predicted |
+|---|---|---|---|
+| baseline rerun | 0.7998 | (0.7997 in checkpoint 4) | exactly 0.7997 |
+| lr 3e-4 | 0.9237 | +0.124 | about 0.85 |
+| lr 2e-3 | 0.7708 | −0.029 | |
+| lr 3e-3 | 0.7667 | −0.033 | best, about 0.79 |
+| **lr 6e-3** | **0.7644** | **−0.035** | |
+| lr 1e-2 | 0.7651 | −0.035 | spikes, worse than 1e-3 |
+| constant schedule | 0.8068 | +0.007 | +0.02 |
+| **WSD schedule** | **0.7699** | **−0.030** | ≈ cosine |
+| warmup 0 | 0.7981 | −0.002 | little change |
+| warmup 1000 | 0.7950 | −0.005 | +0.005 |
+| Lion lr 1e-4 | 0.8637 | +0.064 | |
+| Lion lr 3e-4 | 0.7914 | −0.008 | ties AdamW |
+| batch 16 × 10,000 steps | 0.7789 | −0.021 | best |
+| batch 64 × 2,500 | 0.8315 | +0.032 | |
+| batch 128 × 1,250 | 0.8856 | +0.086 | about +0.05 |
+| no clipping | 0.8006 | +0.001 | within noise |
+| **no weight decay** | **0.7898** | **−0.010** | within noise |
+| scaled init | 0.8053 | +0.006 | within noise |
+
+- **The baseline learning rate was too low.** Final bpb against lr is a U-shape with a wide flat bottom: everything
+  from 3e-3 to 1e-2 lands within 0.002. The left side is steep (3e-4: +0.124). The right side never turned up:
+  even 1e-2 worked, though its gradient norm spiked to **67** in the first 500 steps (baseline: 2.5) and recovered.
+  I used 1e-3 since checkpoint 0 without testing it.
+- **WSD beat cosine by 0.030**, and I predicted a tie. Probably the same cause: with a too-low peak, cosine starts
+  lowering the rate right away, while WSD keeps the full rate for 80% of training. With a better peak the gap may
+  shrink; tested below in the combined run.
+- **Smaller batches win at the same tokens:** 16 × 10,000 steps beats 32 × 5,000 beats 128 × 1,250. With a fixed
+  amount of text, more updates matter more than cleaner ones, at least at this learning rate.
+- **Weight decay hurts** (−0.010 without it). I predicted no effect. Nothing to overfit here, so decay only pulls
+  useful weights towards zero.
+- **Clipping never mattered**: after the first 500 steps the largest gradient norm is about 1.2-1.3, so clipping at
+  1.0 trims a little every interval, but turning it off changes nothing (+0.001).
+- **Scaled init is slightly worse** (+0.006). At 4 layers there is no deep residual to protect, and it starts the
+  blocks' outputs 2.8× smaller.
+- Warmup barely matters for this 4-layer pre-LN model. 1000 was slightly *better*, not worse.
+- **Lion** at 3e-4 beats AdamW at 1e-3, but not AdamW at its best rate (0.764). It would need its own sweep.
+
+**The Muon mystery.** Muon came out *terrible*: 1.128 / 1.164 / 1.186 bpb at lr 0.01 / 0.02 / 0.04, and worse at
+higher rates, while it is known to beat AdamW on small GPTs. Debugging:
+1. Its gradient norm stayed around 3 for the whole run (AdamW: settles at 1.2), and the loss crawled.
+2. Reading MLX's `Muon` source: weight decay is added to the *gradient* (`gradient + weight_decay * parameter`)
+   *before* Muon orthogonalizes the update. Orthogonalizing throws away the size of the update and keeps only its
+   direction. In a tiny model, 0.1 × weight is as big as the real gradient, so the direction was mostly "shrink the
+   weights".
+3. Test, 1000 steps: Muon with weight decay 0 reaches val loss **2.618**; AdamW at step 1000: 2.756; Muon with decay:
+   3.500. With `compile=False` and decay it is still bad (3.514), so it isn't a compile bug.
+4. Fix (committed): Muon gets no weight decay; AdamW keeps its own setting for the rest.
+
+Prediction for the rerun (Muon lr 0.01 / 0.02 / 0.04, before running): Muon beats AdamW at the same 1e-3 baseline
+by about 0.03, best at 0.02, about 0.77.
