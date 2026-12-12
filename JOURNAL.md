@@ -541,3 +541,42 @@ Lessons:
 
 **Decision:** the combined recipe is the new default in `train_mlx.py` (lr 6e-3 → 6e-4, WSD, Muon 0.02 + AdamW,
 no weight decay). Baseline for checkpoint 6: **0.721 bpb**, noise about 0.001.
+
+## Checkpoint 6: Architecture (2026-12-12)
+
+Code for these runs: commit `72ef021`. The training recipe stays fixed (checkpoint 5: Muon + AdamW, WSD, 5,000
+steps, 0.721 bpb); only the model changes, one switch at a time. Every switch defaults to the GPT-2 baseline.
+`n_kv_head`, `pos_enc`, `norm`, `norm_first`, `mlp`, `bias`, `tie_embeddings`, `qk_norm` are new settings.
+Runs now also save their weights (`model.safetensors`, not committed).
+
+Smoke test notes (40 steps each, every switch): all run; parameter counts match the arithmetic (RoPE/ALiBi/none
+−16,384 for the position table, tied −524,288, MQA −99,072). SwiGLU with hidden 8/3 × 128 = 341 ran ~20% slower
+than 344 in a micro-benchmark: odd sizes are slow on the GPU, so the hidden size is rounded up to a multiple of 8
+(+0.8% MLP parameters).
+
+Where the parameters are today: 56% in the two vocabulary tables (2 × 524,288), 43% in the 4 blocks (793,088),
+1% position table.
+
+Predictions, written before any 5,000-step run (baseline 0.7206 / 0.7217):
+
+| Run | Change | Prediction |
+|---|---|---|
+| `cp6-baseline` | rerun of the recipe on the refactored code | 0.7206 ± 0.001: same seed, same math |
+| `cp6-rope` | RoPE instead of the learned position table | −0.010: relative positions generalize better |
+| `cp6-alibi` | ALiBi | −0.005 |
+| `cp6-nopos` | no position information at all | +0.015: the causal mask leaks some position, but not enough |
+| `cp6-rmsnorm` | RMSNorm instead of LayerNorm | within noise, a few % faster |
+| `cp6-postnorm` | norm after the residual add | +0.010: worse at this high learning rate |
+| `cp6-swiglu` | SwiGLU MLP, same size | −0.008 |
+| `cp6-nobias` | no biases | within noise, slightly faster |
+| `cp6-tied` | output head shares the token table (−28% parameters) | −0.005: the shared table gets twice the gradient |
+| `cp6-gqa2` | 2 key/value heads for 4 query heads | +0.003 |
+| `cp6-mqa` | 1 key/value head | +0.010 |
+| `cp6-qknorm` | RMSNorm on queries and keys | within noise: nothing is unstable at this rate |
+| `cp6-deep` | 8 layers × 92 wide (same block parameters) | −0.005: depth helps, smaller vectors and table hurt |
+| `cp6-wide` | 2 layers × 180 wide | +0.020 |
+| `cp6-heads2` | 2 heads of 64 | +0.005 |
+| `cp6-heads8` | 8 heads of 16 | −0.003 |
+
+Overall guess: no single change beats −0.015. The architecture matters less than the training recipe did, at this
+size and 20M tokens.
