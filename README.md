@@ -6,7 +6,7 @@
   <img alt="Apple Silicon" src="https://img.shields.io/badge/Apple%20Silicon-M5%20·%2016GB-0d1117?style=for-the-badge&logo=apple&logoColor=white">
   <img alt="PyTorch" src="https://img.shields.io/badge/PyTorch-MPS-ee4c2c?style=for-the-badge&logo=pytorch&logoColor=white">
   <img alt="Dataset" src="https://img.shields.io/badge/data-TinyStories-a78bfa?style=for-the-badge">
-  <img alt="Status" src="https://img.shields.io/badge/status-checkpoint%201-fbbf24?style=for-the-badge">
+  <img alt="Status" src="https://img.shields.io/badge/status-checkpoint%202-fbbf24?style=for-the-badge">
 </p>
 
 A small GPT, built from scratch on a MacBook Air (M5, 16 GB). The goal isn't one big model: it's to **change one thing at a time, measure what it does, and write down what I learn.**
@@ -50,8 +50,8 @@ Each run saves `settings.json`, `log.csv` and `samples.txt` in `experiments/<nam
 | # | Checkpoint | Status |
 |---|---|---|
 | 0 | Setup: train a tiny model end to end, measure noise and heat | ✅ done |
-| 1 | Data: TinyStories, cleaning, how much data is enough | next |
-| 2 | Tokenization: characters vs BPE, vocabulary size | |
+| 1 | Data: TinyStories, cleaning, how much data is enough | ✅ done |
+| 2 | Tokenization: characters vs BPE, vocabulary size | in progress |
 | 3 | Data pipeline: context length, packing | |
 | 4 | Baseline model, PyTorch vs MLX | |
 | 5 | Training: learning rate, schedules, optimizers | |
