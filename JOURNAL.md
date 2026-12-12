@@ -113,3 +113,15 @@ What I learned:
   1M is clearly worse (0.911): memorization is the one real effect.
 - Same seed, different result: `ts-clean` (0.8776) and `ts-fixed-eval` (0.8744) both use seed 1337, but the new code
   no longer uses the random generator for grading, so training sees its batches in a different order.
+
+## Checkpoint 2: Tokenization (2026-12-12)
+
+**2.1 Our own BPE** (`bpe.py`, commit after `Checkpoint 2.1` message). Learn 256 merges (vocab 512) on 1 MB of cleaned TinyStories.
+
+Predictions, before running:
+- The first merges are the most common letter pairs in English with a space: things like `e `, ` t`, `th`, `he`, `d `.
+- After 256 merges, the longest tokens are whole common words with their space: ` the`, ` was`, ` and`, maybe ` Lily`.
+- `<|endoftext|>` appears about 1,300 times in 1 MB, so parts of it (`<|`, `endoftext`) may become tokens.
+- Compression about 2.2 characters per token: each token covers about two characters, so the model sees twice
+  as much text in the same 128-token window.
+- Pure Python is slow: training takes a few minutes.
