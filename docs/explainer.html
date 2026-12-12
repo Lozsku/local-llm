@@ -1,0 +1,1041 @@
+<title>Tiny GPT Lab Notebook</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: a lab notebook on graph paper, paged sideways like a deck. One falling number (bits per byte) is the spine. */
+:root {
+  --paper: #eef1ee;
+  --paper-2: #e3e8e4;
+  --grid: rgba(30, 60, 110, .07);
+  --ink: #15223a;
+  --ink-2: #4a5872;
+  --ink-3: #7c879b;
+  --rule: #c9d1d6;
+  --accent: #2b55c9;
+  --better: #0d7f64;
+  --worse: #c2410c;
+  --hi: #f2c14e;
+  --card: #f8faf8;
+  --f-display: "Bricolage Grotesque", "Avenir Next", "Segoe UI", system-ui, sans-serif;
+  --f-body: "Newsreader", Georgia, "Times New Roman", serif;
+  --f-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #0f1624; --paper-2: #1a2438; --grid: rgba(140, 170, 230, .06);
+    --ink: #e4e9f2; --ink-2: #a9b4c8; --ink-3: #75819a; --rule: #28334a;
+    --accent: #86a6ff; --better: #43d1a2; --worse: #f2935f; --hi: #f2c14e; --card: #131c2c;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #0f1624; --paper-2: #1a2438; --grid: rgba(140, 170, 230, .06);
+  --ink: #e4e9f2; --ink-2: #a9b4c8; --ink-3: #75819a; --rule: #28334a;
+  --accent: #86a6ff; --better: #43d1a2; --worse: #f2935f; --hi: #f2c14e; --card: #131c2c;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+  overflow: hidden;
+  background-color: var(--paper);
+  background-image: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size: 24px 24px;
+  color: var(--ink); font-family: var(--f-body); font-size: 18px; line-height: 1.55;
+}
+h1, h2, h3 { font-family: var(--f-display); text-wrap: balance; margin: 0; line-height: 1.06; letter-spacing: -.015em; }
+h1 { font-size: clamp(36px, 5.6vw, 72px); font-weight: 800; }
+h2 { font-size: clamp(28px, 3.6vw, 46px); font-weight: 800; }
+h3 { font-size: 20px; font-weight: 700; }
+p { margin: 0; max-width: 64ch; }
+.mono, .num { font-family: var(--f-mono); font-variant-numeric: tabular-nums; }
+.eyebrow { font-family: var(--f-mono); font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: var(--ink-3); }
+.lede { font-size: clamp(18px, 1.7vw, 22px); color: var(--ink-2); }
+.better { color: var(--better); } .worse { color: var(--worse); }
+.stack { display: grid; gap: 14px; align-content: start; min-width: 0; }
+
+/* deck */
+.deck { height: 100%; display: flex; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scrollbar-width: none; }
+.deck::-webkit-scrollbar { display: none; }
+.slide {
+  flex: 0 0 100%; min-width: 0; height: 100%; scroll-snap-align: start; scroll-snap-stop: always;
+  overflow-y: auto; display: grid;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 40px 96px;
+}
+.inner { width: 100%; max-width: 1120px; margin: auto; display: grid; gap: 26px; min-width: 0; }
+.cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 36px; align-items: center; }
+.cols.even { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
+.cp-head { display: flex; align-items: baseline; gap: 18px; }
+.cp-head .n { font-family: var(--f-display); font-weight: 800; font-size: clamp(56px, 7vw, 96px); line-height: .8; color: var(--accent); }
+.cp-head .titles { display: grid; gap: 8px; }
+
+/* nav */
+.nav {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 5;
+  padding: 12px max(16px, env(safe-area-inset-right, 0px)) calc(12px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
+  display: flex; align-items: center; gap: 14px; justify-content: center;
+  background: linear-gradient(transparent, var(--paper) 40%);
+}
+.nav button {
+  font: 600 18px var(--f-mono); width: 46px; height: 46px; border-radius: 50%; cursor: pointer;
+  border: 1.5px solid var(--ink); background: var(--card); color: var(--ink);
+  display: grid; place-items: center; transition: transform .15s, background .15s;
+}
+.nav button:hover:not(:disabled) { background: var(--ink); color: var(--paper); transform: translateY(-2px); }
+.nav button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.nav button:disabled { opacity: .3; cursor: default; }
+.dots { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; max-width: 60vw; }
+.dots button { width: 9px; height: 9px; border: 0; border-radius: 99px; background: var(--rule); padding: 0; transition: width .3s, background .3s; }
+.dots button:hover:not(:disabled) { background: var(--ink-3); transform: none; }
+.dots button[aria-current="true"] { width: 26px; background: var(--accent); }
+.count { font-family: var(--f-mono); font-size: 13px; color: var(--ink-3); min-width: 54px; text-align: center; }
+.progress { position: fixed; top: env(safe-area-inset-top, 0px); left: 0; height: 3px; background: var(--accent); z-index: 6; transition: width .45s cubic-bezier(.2,.7,.2,1); }
+.hint { position: fixed; top: calc(14px + env(safe-area-inset-top, 0px)); right: max(16px, env(safe-area-inset-right, 0px)); font-family: var(--f-mono); font-size: 11px; color: var(--ink-3); z-index: 5; }
+
+/* pieces */
+.facts { display: flex; flex-wrap: wrap; gap: 10px; }
+.fact { font-family: var(--f-mono); font-size: 13px; border: 1px solid var(--rule); background: var(--card); padding: 6px 12px; border-radius: 999px; color: var(--ink-2); }
+.fact b { color: var(--ink); font-weight: 600; }
+.chart { width: 100%; overflow-x: auto; }
+.chart svg { display: block; width: 100%; height: auto; max-height: 56vh; min-width: 520px; overflow: visible; }
+.chart.wide svg { min-width: 760px; }
+.chart svg text { font-family: var(--f-mono); fill: var(--ink-2); font-size: 12px; }
+.chart svg .big { font-family: var(--f-display); font-weight: 800; fill: var(--ink); font-size: 22px; }
+.chart svg .lbl { font-family: var(--f-display); font-weight: 600; fill: var(--ink); font-size: 13px; }
+.chart svg .axis { stroke: var(--rule); }
+.chart svg .gridl { stroke: var(--rule); stroke-dasharray: 2 4; }
+.caption { font-family: var(--f-mono); font-size: 12px; color: var(--ink-3); max-width: 84ch; }
+.takeaways { display: grid; gap: 10px; padding: 0; margin: 0; list-style: none; }
+.takeaways li { padding-left: 24px; position: relative; font-size: 17px; }
+.takeaways li::before { content: "→"; position: absolute; left: 0; color: var(--accent); font-family: var(--f-mono); }
+.stat-row { display: flex; flex-wrap: wrap; gap: 28px; }
+.stat { display: grid; gap: 2px; }
+.stat .num { font-size: 34px; font-weight: 600; letter-spacing: -.03em; }
+.stat .eyebrow { font-size: 11px; }
+
+.hero-num { font-family: var(--f-mono); font-weight: 600; letter-spacing: -.05em; font-size: clamp(80px, 15vw, 190px); line-height: .9; color: var(--accent); }
+.hero-num small { font-size: .22em; letter-spacing: 0; color: var(--ink-3); font-weight: 400; margin-left: .4em; }
+
+.bits { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.bitcard { background: var(--card); border: 1px solid var(--rule); border-radius: 10px; padding: 22px; display: grid; gap: 12px; align-content: start; }
+.bitcard .num { font-size: 42px; font-weight: 600; letter-spacing: -.03em; }
+.qbar { display: flex; gap: 4px; }
+.qbar i { width: 22px; height: 22px; border-radius: 4px; background: var(--accent); display: block; }
+.qbar i.part { background: linear-gradient(90deg, var(--accent) var(--p), var(--paper-2) var(--p)); }
+.qbar i.off { background: var(--paper-2); }
+
+.flow { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; position: relative; }
+.node { background: var(--card); border: 1px solid var(--rule); border-radius: 8px; padding: 14px; display: grid; gap: 6px; align-content: start; position: relative; }
+.node:not(:last-child)::after { content: "›"; position: absolute; right: -10px; top: 50%; transform: translate(50%, -50%); font: 700 18px var(--f-mono); color: var(--accent); z-index: 1; }
+.node .eyebrow { color: var(--accent); }
+.node b { font-family: var(--f-display); font-size: 17px; }
+.node span { font-size: 15px; color: var(--ink-2); line-height: 1.35; }
+.loop { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font-family: var(--f-mono); font-size: 14px; }
+.loop .step { border: 1.5px solid var(--ink); border-radius: 999px; padding: 7px 15px; background: var(--card); }
+.loop .step.key { background: var(--hi); color: #15223a; border-color: var(--hi); font-weight: 600; }
+.loop .arr { color: var(--ink-3); }
+
+.tok { display: flex; flex-wrap: wrap; gap: 4px; font-family: var(--f-mono); font-size: 15px; }
+.tok span { padding: 3px 7px; border-radius: 4px; white-space: pre; background: color-mix(in srgb, var(--accent) 16%, transparent); border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent); }
+.tok span:nth-child(even) { background: color-mix(in srgb, var(--better) 16%, transparent); border-color: color-mix(in srgb, var(--better) 35%, transparent); }
+.tok.chars span { padding: 2px 3px; font-size: 12px; }
+.tokcount { font-family: var(--f-mono); font-size: 13px; color: var(--ink-2); }
+.tokcount b { font-size: 26px; color: var(--ink); }
+
+.callout { border-left: 4px solid var(--worse); background: var(--card); padding: 20px 22px; border-radius: 0 10px 10px 0; display: grid; gap: 10px; }
+.callout.good { border-left-color: var(--better); }
+.story { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.beat { background: var(--card); border: 1px solid var(--rule); border-radius: 8px; padding: 14px; display: grid; gap: 6px; align-content: start; }
+.beat .num { font-size: 28px; font-weight: 600; }
+.beat span:last-child { font-size: 15px; color: var(--ink-2); line-height: 1.4; }
+
+.samples { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; }
+.sample { background: var(--card); border: 1px solid var(--rule); border-radius: 10px; padding: 22px; display: grid; gap: 12px; align-content: start; }
+.sample blockquote { margin: 0; font-style: italic; font-size: 17px; line-height: 1.55; }
+.sample .head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.sample .head .num { font-size: 26px; font-weight: 600; }
+mark { background: color-mix(in srgb, var(--worse) 22%, transparent); color: inherit; border-radius: 3px; padding: 0 2px; }
+mark.ok { background: color-mix(in srgb, var(--better) 22%, transparent); }
+
+.score { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.pred { background: var(--card); border: 1px solid var(--rule); border-radius: 10px; padding: 16px 18px; display: grid; gap: 6px; font-size: 16px; align-content: start; }
+.pred .verdict { font-family: var(--f-mono); font-size: 12px; letter-spacing: .08em; text-transform: uppercase; }
+
+.road { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
+.stop { padding: 12px 14px; border-radius: 8px; border: 1px dashed var(--rule); display: grid; gap: 4px; font-size: 15px; color: var(--ink-2); align-content: start; }
+.stop .eyebrow { font-size: 11px; }
+.stop.done { border: 1px solid var(--rule); background: var(--card); color: var(--ink); }
+.stop.done .eyebrow { color: var(--better); }
+.stop.next { border: 2px solid var(--accent); background: var(--card); color: var(--ink); }
+.stop.next .eyebrow { color: var(--accent); }
+.abl { display: flex; flex-wrap: wrap; gap: 8px; }
+.abl span { font-family: var(--f-mono); font-size: 14px; padding: 6px 12px; border-radius: 6px; background: var(--card); border: 1px solid var(--rule); }
+
+.arch { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, .9fr); gap: 28px; align-items: start; }
+.archcol { display: grid; gap: 7px; min-width: 0; align-content: start; }
+.ab { background: var(--card); border: 1px solid var(--rule); border-radius: 8px; padding: 8px 12px; display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font-family: var(--f-display); font-weight: 600; font-size: 15px; }
+.ab small { font-family: var(--f-mono); font-weight: 400; font-size: 12px; color: var(--ink-2); text-align: right; }
+.ab.new { border: 2px solid var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--card)); }
+.ab.gone { border: 1.5px dashed var(--ink-3); background: transparent; color: var(--ink-3); }
+.ab.gone span { text-decoration: line-through; }
+.ab.hit { cursor: help; }
+.ab.hit:hover, .ab.hit:focus-visible { outline: 2px solid var(--hi); outline-offset: 1px; }
+.aframe { border: 1.5px dashed var(--ink-3); border-radius: 12px; padding: 10px; display: grid; gap: 6px; }
+.share { display: grid; gap: 14px; align-content: start; }
+.srow { display: grid; gap: 5px; }
+.srow .top { display: flex; justify-content: space-between; gap: 8px; font-size: 15px; }
+.strack { height: 14px; background: var(--paper-2); border-radius: 4px; overflow: hidden; }
+.sfill { height: 100%; border-radius: 4px; background: var(--accent); transform-origin: left; }
+.sfill.vocab { background: var(--worse); }
+.aflow { display: flex; align-items: flex-start; gap: 8px; }
+.astage { flex: 1; min-width: 0; display: grid; gap: 8px; align-content: start; }
+.astage.out { padding-top: 11px; }
+.apic { background: var(--card); border: 1px solid var(--rule); border-radius: 10px; height: 200px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 8px; }
+.apic svg { display: block; max-width: 100%; height: auto; }
+.astage .cap { font-size: 14px; color: var(--ink-2); line-height: 1.4; }
+.astage .st { font-family: var(--f-mono); font-size: 11px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--accent); }
+.aarrow { align-self: flex-start; margin-top: 105px; color: var(--accent); font: 600 20px var(--f-mono); }
+.aarrow.in { margin-top: 94px; }
+.ablock { flex: 2.15; min-width: 0; position: relative; border: 1.5px dashed var(--ink-3); border-radius: 14px; padding: 10px; display: flex; gap: 8px; align-items: flex-start; }
+.ablock > .tag { position: absolute; top: -10px; left: 14px; background: var(--paper); padding: 0 8px; font: 600 11px var(--f-mono); letter-spacing: .1em; color: var(--ink-2); }
+.vrow { display: flex; align-items: center; gap: 6px; font: 12px var(--f-mono); }
+.vrow b { width: 44px; font-weight: 400; color: var(--ink); }
+.cells { display: flex; gap: 2px; }
+.cells i { width: 10px; height: 10px; border-radius: 2px; display: block; background: var(--accent); }
+.stream { border-radius: 999px; padding: 10px 20px; background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 22%, transparent), color-mix(in srgb, var(--better) 26%, transparent)); font: 13px var(--f-mono); color: var(--ink); }
+.again { font: 13px var(--f-mono); color: var(--ink-2); border: 1.5px solid var(--rule); border-radius: 999px; padding: 8px 16px; justify-self: start; background: var(--card); }
+.legend { display: flex; flex-wrap: wrap; gap: 16px; font-family: var(--f-mono); font-size: 12px; color: var(--ink-2); }
+.legend i { display: inline-block; width: 14px; height: 3px; vertical-align: middle; margin-right: 6px; border-radius: 2px; }
+.legend i.box { height: 10px; width: 10px; }
+
+#tip { position: fixed; pointer-events: none; z-index: 20; background: var(--ink); color: var(--paper); font-family: var(--f-mono); font-size: 12px; padding: 7px 10px; border-radius: 6px; max-width: 260px; line-height: 1.45; opacity: 0; transition: opacity .12s; }
+.hit:hover .mark { opacity: .75; }
+.hit:focus { outline: none; }
+.hit:focus-visible .mark { stroke: var(--ink); stroke-width: 2; }
+
+/* ---------- animation: everything is visible at rest; .play replays the entrance ---------- */
+@media (prefers-reduced-motion: no-preference) {
+  .play [data-a] { animation: rise .7s cubic-bezier(.2,.75,.2,1) backwards; animation-delay: calc(var(--i, 0) * 90ms + 80ms); }
+  .play [data-a="fade"] { animation-name: fade; }
+  .play [data-a="pop"] { animation-name: popin; animation-duration: .5s; }
+  .play .drawl { animation: dash 1.4s cubic-bezier(.45,0,.2,1) backwards; animation-delay: var(--dl, .25s); }
+  .play .grow { animation: grow .8s cubic-bezier(.2,.8,.2,1) backwards; animation-delay: var(--dl, .2s); }
+  .play .dot { animation: dotin .45s cubic-bezier(.3,1.6,.5,1) backwards; animation-delay: var(--dl, .6s); }
+  .play .fadein { animation: fade .8s ease-out backwards; animation-delay: var(--dl, .5s); }
+  .play .qbar i { animation: popin .35s cubic-bezier(.3,1.6,.5,1) backwards; animation-delay: calc(var(--q) * 70ms + var(--base, 300ms)); }
+  .play .tok span { animation: tokin .35s ease-out backwards; animation-delay: calc(var(--t) * var(--step, 40ms) + var(--base, 200ms)); }
+  .play .sfill { animation: grow .9s cubic-bezier(.2,.8,.2,1) backwards; animation-delay: calc(var(--i, 0) * 120ms + 450ms); }
+  .play .ab.new, .play .ab.gone { animation: popin .45s ease-out backwards; animation-delay: calc(var(--i, 0) * 80ms + 600ms); }
+  .play .node:not(:last-child)::after { animation: fade .4s backwards; animation-delay: calc(var(--i) * 110ms + 400ms); }
+  @keyframes rise { from { opacity: 0; transform: translateY(22px); } }
+  @keyframes fade { from { opacity: 0; } }
+  @keyframes popin { from { opacity: 0; transform: scale(.6); } }
+  @keyframes dash { from { stroke-dashoffset: 1; } }
+  @keyframes grow { from { transform: scaleX(0); } }
+  .play .growv { animation: growv .8s cubic-bezier(.2,.8,.2,1) backwards; animation-delay: var(--dl, .2s); }
+  @keyframes growv { from { transform: scaleY(0); } }
+  @keyframes dotin { from { opacity: 0; transform: scale(0); } }
+  @keyframes tokin { from { opacity: 0; transform: translateY(-10px); } }
+  .slide { transition: opacity .5s; }
+}
+.drawl { stroke-dasharray: 1; stroke-dashoffset: 0; }
+.grow, .growv, .dot { transform-box: fill-box; }
+.dot { transform-origin: center; }
+
+@media (max-width: 820px) {
+  body { font-size: 16px; }
+  .slide { padding-block: 28px 100px; }
+  .cols, .cols.even, .samples, .arch { grid-template-columns: 1fr; gap: 22px; }
+  .aflow, .ablock { flex-direction: column; align-items: stretch; }
+  .astage.out { padding-top: 0; }
+  .aarrow, .aarrow.in { align-self: center; margin-top: 0; transform: rotate(90deg); }
+  .ablock { padding-top: 18px; }
+  .bits, .score { grid-template-columns: 1fr; }
+  .flow, .road { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .node:not(:last-child)::after { display: none; }
+  .story { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .hint { display: none; }
+  .dots { display: none; }
+}
+</style>
+
+<div id="tip" role="status" aria-live="polite"></div>
+<div class="progress" id="progress" style="width:0"></div>
+<div class="hint" aria-hidden="true">← → to move</div>
+
+<main class="deck" id="deck" tabindex="-1" aria-roledescription="slide deck">
+
+  <!-- 1 title -->
+  <section class="slide" aria-label="Title">
+    <div class="inner">
+      <div class="eyebrow" data-a style="--i:0">Lab notebook · checkpoints 0 – 5 of 11 · 12 Dec 2026</div>
+      <h1 data-a style="--i:1">Building a tiny GPT from scratch on a fanless MacBook Air</h1>
+      <div class="hero-num" data-a style="--i:2"><span id="countNum">0.721</span><small>bits per byte</small></div>
+      <p class="lede" data-a style="--i:3">Down from 1.26, with a model of the same size the whole way. Every gain came from changing one thing, measuring it against the noise, and writing down whether my prediction was right.</p>
+      <div class="facts" data-a style="--i:4">
+        <span class="fact">machine <b>M5 Air · 16 GB · no fan</b></span>
+        <span class="fact">data <b>TinyStories · 2.2B chars</b></span>
+        <span class="fact">model <b>4 layers · 1,858,304 params</b></span>
+        <span class="fact">one run <b>≈ 2.5 min</b></span>
+        <span class="fact">runs logged <b>70</b></span>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2 journey -->
+  <section class="slide" aria-label="The journey">
+    <div class="inner">
+      <div class="stack">
+        <div class="eyebrow" data-a style="--i:0">The whole story in one chart</div>
+        <h2 data-a style="--i:1">Five steps down the staircase</h2>
+      </div>
+      <div class="chart" id="stairs" data-a="fade" style="--i:2"></div>
+      <p class="caption" data-a style="--i:3">Final exam on the whole validation set (22.35M characters) after 5,000 steps. Lower is better. Hover a step for what changed.</p>
+    </div>
+  </section>
+
+  <!-- 3 bits per byte -->
+  <section class="slide" aria-label="What bits per byte means">
+    <div class="inner">
+      <div class="stack">
+        <div class="eyebrow" data-a style="--i:0">The one number</div>
+        <h2 data-a style="--i:1">What “bits per byte” means</h2>
+        <p class="lede" data-a style="--i:2">Guess the next letter of a story with yes/no questions. Bits per byte is how many questions the model needs per letter, on average. It ignores how text is chopped into tokens, so letter models and word-piece models compare fairly.</p>
+      </div>
+      <div class="bits" id="bits"></div>
+    </div>
+  </section>
+
+  <!-- 4 pipeline -->
+  <section class="slide" aria-label="Pipeline and method">
+    <div class="inner">
+      <div class="stack">
+        <div class="eyebrow" data-a style="--i:0">How it is built</div>
+        <h2 data-a style="--i:1">The pipeline, and the rule that runs it</h2>
+        <p class="lede" data-a style="--i:2">Text goes in on the left, a score comes out on the right. Each checkpoint opens one box and tests what's inside.</p>
+      </div>
+      <div class="flow">
+        <div class="node" data-a style="--i:3"><div class="eyebrow">CP 1</div><b>Data</b><span>2.7M children's stories, cleaned to ASCII</span></div>
+        <div class="node" data-a style="--i:4"><div class="eyebrow">CP 2</div><b>Tokenizer</b><span>Our own BPE, 4,096 word pieces</span></div>
+        <div class="node" data-a style="--i:5"><div class="eyebrow">CP 3</div><b>Loader</b><span>32 random windows of 128 tokens</span></div>
+        <div class="node" data-a style="--i:6"><div class="eyebrow">CP 4 · 6</div><b>Model</b><span>GPT-2-style, 4 layers, in MLX</span></div>
+        <div class="node" data-a style="--i:7"><div class="eyebrow">CP 5</div><b>Training</b><span>Muon + AdamW, WSD schedule</span></div>
+        <div class="node" data-a style="--i:8"><div class="eyebrow">CP 0</div><b>Final exam</b><span>Bits per byte on 22M validation chars</span></div>
+      </div>
+      <div class="loop" aria-label="Experiment loop">
+        <span class="step" data-a="pop" style="--i:9">commit the code</span><span class="arr">→</span>
+        <span class="step key" data-a="pop" style="--i:10">write the prediction</span><span class="arr">→</span>
+        <span class="step" data-a="pop" style="--i:11">run</span><span class="arr">→</span>
+        <span class="step" data-a="pop" style="--i:12">compare with the noise</span><span class="arr">→</span>
+        <span class="step" data-a="pop" style="--i:13">journal it</span><span class="arr">↺</span>
+      </div>
+      <p class="caption" data-a style="--i:14">The prediction is written before the run starts, so a wrong guess can't hide. Wrong guesses were where most of the learning was.</p>
+    </div>
+  </section>
+
+  <!-- architecture, as a picture -->
+  <section class="slide" aria-label="Architecture as a picture">
+    <div class="inner" style="gap:22px">
+      <div class="stack">
+        <div class="eyebrow" data-a style="--i:0">Inside the model box · the picture</div>
+        <h2 data-a style="--i:1">How one next word gets predicted</h2>
+      </div>
+      <div class="aflow">
+        <div class="astage out" data-a style="--i:2" data-tip="<b>1 · Text in</b><br>Our BPE tokenizer cuts the prompt into word pieces from a 4,096-piece vocabulary.">
+          <span class="st">1 · Text in</span>
+          <div class="apic"><div class="tok" style="flex-direction:column;align-items:center;--step:120ms;--base:300ms"><span style="--t:0">Once</span><span style="--t:1">·upon</span><span style="--t:2">·a</span></div></div>
+          <span class="cap">The prompt, cut into word pieces by our BPE.</span>
+        </div>
+        <span class="aarrow" aria-hidden="true">→</span>
+        <div class="astage out" data-a style="--i:3" data-tip="<b>2 · Look up</b><br>Each piece’s row in the 4096×128 token table, plus a learned vector for its position (0, 1, 2…).">
+          <span class="st">2 · Look up</span>
+          <div class="apic">
+            <div class="vrow"><b>Once</b><span class="cells"><i style="opacity:.9"></i><i style="opacity:.35"></i><i style="opacity:.7"></i><i style="opacity:.2"></i><i style="opacity:1"></i><i style="opacity:.5"></i><i style="opacity:.8"></i><i style="opacity:.3"></i></span></div>
+            <div class="vrow"><b>·upon</b><span class="cells"><i style="opacity:.3"></i><i style="opacity:.8"></i><i style="opacity:.5"></i><i style="opacity:1"></i><i style="opacity:.25"></i><i style="opacity:.7"></i><i style="opacity:.4"></i><i style="opacity:.9"></i></span></div>
+            <div class="vrow"><b>·a</b><span class="cells"><i style="opacity:.6"></i><i style="opacity:.2"></i><i style="opacity:.95"></i><i style="opacity:.45"></i><i style="opacity:.75"></i><i style="opacity:.3"></i><i style="opacity:.6"></i><i style="opacity:1"></i></span></div>
+            <span class="caption">+ position 0, 1, 2</span>
+          </div>
+          <span class="cap">Each piece becomes 128 numbers, plus where it sits.</span>
+        </div>
+        <span class="aarrow" aria-hidden="true">→</span>
+        <div class="ablock" data-a style="--i:4">
+          <span class="tag">BLOCK × 4</span>
+          <div class="astage" data-tip="<b>3 · Attention</b><br>Each token builds a query and compares it with the keys of earlier tokens, then mixes in their values. 4 heads do this in parallel, each looking for something different.">
+            <span class="st">3 · Attention</span>
+            <div class="apic">
+              <svg viewBox="0 0 200 220" width="170" aria-label="The token a draws arrows back to Once and upon">
+                <defs><marker id="ahx" orient="auto" markerWidth="5" markerHeight="5" refX="2" refY="2" overflow="visible"><path d="M0 0 L4 2 L0 4 Z" style="fill:var(--hi)"/></marker></defs>
+                <path class="drawl" pathLength="1" d="M96 176 Q20 110 88 46" fill="none" style="stroke:var(--hi);--dl:.6s" stroke-width="4" marker-end="url(#ahx)"/>
+                <path class="drawl" pathLength="1" d="M96 180 Q56 148 90 118" fill="none" style="stroke:var(--hi);--dl:.8s" stroke-width="4" marker-end="url(#ahx)"/>
+                <circle cx="110" cy="40" r="14" style="fill:var(--accent)"/><circle cx="110" cy="110" r="14" style="fill:var(--accent)"/><circle cx="110" cy="180" r="14" style="fill:var(--better)"/>
+                <text x="134" y="47" style="fill:var(--ink);font:20px var(--f-mono)">Once</text><text x="134" y="117" style="fill:var(--ink);font:20px var(--f-mono)">upon</text><text x="134" y="187" style="fill:var(--ink);font:20px var(--f-mono)">a</text>
+              </svg>
+            </div>
+            <span class="cap">Tokens read earlier tokens. 4 heads look for different things.</span>
+          </div>
+          <span class="aarrow in" aria-hidden="true">→</span>
+          <div class="astage" data-tip="<b>4 · MLP</b><br>Each token on its own: 128 numbers widen to 512, pass through GELU, and narrow back to 128. This is where most of a block’s parameters live.">
+            <span class="st">4 · MLP</span>
+            <div class="apic">
+              <svg viewBox="0 0 200 250" width="150" aria-label="128 numbers widen to 512 and narrow back to 128">
+                <polygon points="56,75 80,10 80,220 56,155" style="fill:var(--accent)" opacity=".25"/><polygon points="120,10 144,75 144,155 120,220" style="fill:var(--accent)" opacity=".25"/>
+                <rect class="growv" x="16" y="75" width="40" height="80" rx="6" style="fill:var(--accent);--dl:.5s;transform-origin:center"/>
+                <rect class="growv" x="80" y="10" width="40" height="210" rx="6" style="fill:var(--hi);--dl:.7s;transform-origin:center"/>
+                <rect class="growv" x="144" y="75" width="40" height="80" rx="6" style="fill:var(--accent);--dl:.9s;transform-origin:center"/>
+                <text x="36" y="246" text-anchor="middle" style="fill:var(--ink-2);font:18px var(--f-mono)">128</text><text x="100" y="246" text-anchor="middle" style="fill:var(--ink-2);font:18px var(--f-mono)">512</text><text x="164" y="246" text-anchor="middle" style="fill:var(--ink-2);font:18px var(--f-mono)">128</text>
+              </svg>
+            </div>
+            <span class="cap">Each token thinks alone: widen, GELU, narrow.</span>
+          </div>
+        </div>
+        <span class="aarrow" aria-hidden="true">→</span>
+        <div class="astage out" data-a style="--i:5" data-tip="<b>5 · Score</b><br>A final LayerNorm, then the output head turns 128 numbers into 4,096 scores (logits), one per word piece.">
+          <span class="st">5 · Score</span>
+          <div class="apic">
+            <svg viewBox="0 0 200 220" width="170" aria-label="Many small scores and one tall one" id="scorebars"></svg>
+          </div>
+          <span class="cap">A score for each of the 4,096 word pieces.</span>
+        </div>
+        <span class="aarrow" aria-hidden="true">→</span>
+        <div class="astage out" data-a style="--i:6" data-tip="<b>6 · Next</b><br>Scores become probabilities (softmax), and one piece is sampled at temperature 0.8. “·time” is an example, not a measured output.">
+          <span class="st">6 · Next</span>
+          <div class="apic"><span class="caption">next piece</span><div class="tok" style="--base:1100ms"><span style="--t:0;font-size:24px">·time</span></div><span class="caption">(example)</span></div>
+          <span class="cap">Sampled from the scores, at temperature 0.8.</span>
+        </div>
+      </div>
+      <div class="stream" data-a style="--i:7">Residual stream: each token carries its 128 numbers through all 4 blocks, and every part adds to them.</div>
+      <div class="again" data-a style="--i:8">↺ Append “·time” and run it all again. One word piece at a time is how a story gets written.</div>
+      <p class="caption" data-a style="--i:8">Hover or tab to a stage for more. The next slide lists the exact parts and parameter counts.</p>
+    </div>
+  </section>
+
+  <!-- architecture -->
+  <section class="slide" aria-label="Architecture">
+    <div class="inner">
+      <div class="stack">
+        <div class="eyebrow" data-a style="--i:0">Inside the model box</div>
+        <h2 data-a style="--i:1">Today’s GPT-2 block, and where checkpoint 6 heads</h2>
+        <p class="caption" data-a style="--i:2">Hover or tab to any box for what it does.</p>
+      </div>
+      <div class="arch">
+        <div class="archcol" data-a style="--i:2">
+          <div class="eyebrow" style="color:var(--ink)">Today · GPT-2 style</div>
+          <div class="ab" data-tip="<b>Token embedding</b><br>A learned 128-number vector for each of the 4,096 word pieces.<br>524,288 parameters."><span>Token embedding</span><small>4096×128 · 524k</small></div>
+          <div class="ab" data-tip="<b>Position embedding</b><br>A learned vector for each slot 0–127, added to the token vector so the model knows word order.<br>16,384 parameters."><span>Position embedding</span><small>learned · 16k</small></div>
+          <div class="aframe">
+            <small class="mono" style="font-size:12px;color:var(--ink-2)">Block × 4 · 198k each · each part adds back into x</small>
+            <div class="ab" data-tip="<b>LayerNorm</b><br>Subtracts the mean and divides by the spread of each token vector, then applies a learned scale and shift.<br>256 parameters."><span>LayerNorm</span><small>mean + scale</small></div>
+            <div class="ab" data-tip="<b>Attention</b><br>4 heads of 32 dims. Each token looks back at earlier tokens (causal mask).<br>qkv 128→384 + proj 128→128, with biases: 66,048 parameters."><span>Attention</span><small>4 heads · biases</small></div>
+            <div class="ab" data-tip="<b>LayerNorm</b><br>Same as above, before the MLP. Pre-norm: the norm sits before each sublayer."><span>LayerNorm</span><small>mean + scale</small></div>
+            <div class="ab" data-tip="<b>MLP</b><br>Widens each token to 512, applies GELU, narrows back to 128.<br>131,712 parameters, the biggest part of a block."><span>MLP</span><small>GELU · 128→512→128</small></div>
+          </div>
+          <div class="ab" data-tip="<b>Final LayerNorm</b><br>One last normalization before predicting the next token."><span>LayerNorm</span><small>final</small></div>
+          <div class="ab" data-tip="<b>Output head</b><br>Turns the 128-number vector into a score for each of the 4,096 word pieces.<br>Its own table today: 524,288 parameters."><span>Output head</span><small>separate · 524k</small></div>
+        </div>
+        <div class="archcol" data-a style="--i:3">
+          <div class="eyebrow">Checkpoint 6 · Llama style</div>
+          <div class="ab new" style="--i:0" data-tip="<b>Tied embeddings</b><br>The output head reuses the token table instead of having its own. Saves 524k parameters (28%)."><span>Token embedding</span><small>tied to output</small></div>
+          <div class="ab gone" style="--i:0" data-tip="<b>No position table</b><br>RoPE puts position inside attention instead, by rotating queries and keys. Also testing ALiBi and no position encoding."><span>Position embedding</span><small>removed</small></div>
+          <div class="aframe">
+            <small class="mono" style="font-size:12px;color:var(--ink-2)">Block × ? · depth vs width, head count</small>
+            <div class="ab new" style="--i:1" data-tip="<b>RMSNorm</b><br>Only divides by the size of the vector, no mean and no shift. Fewer operations, usually just as good."><span>RMSNorm</span><small>scale only</small></div>
+            <div class="ab new" style="--i:2" data-tip="<b>Modern attention</b><br>RoPE: position as a rotation, so attention sees relative distance.<br>GQA: heads share keys and values, which shrinks generation memory.<br>QK-norm: normalizes queries and keys for stability at high learning rates."><span>Attention</span><small>RoPE · GQA · QK-norm</small></div>
+            <div class="ab new" style="--i:3" data-tip="<b>RMSNorm</b><br>Same swap before the MLP. Also testing norm after each sublayer, as a contrast."><span>RMSNorm</span><small>scale only</small></div>
+            <div class="ab new" style="--i:4" data-tip="<b>SwiGLU MLP</b><br>A gated MLP: one branch decides how much of the other to let through. Sized to keep the parameter count equal. No biases anywhere."><span>SwiGLU MLP</span><small>gated · no biases</small></div>
+          </div>
+          <div class="ab new" style="--i:5" data-tip="<b>Final RMSNorm</b>"><span>RMSNorm</span><small>final</small></div>
+          <div class="ab new" style="--i:5" data-tip="<b>Tied output head</b><br>Shares the token embedding table."><span>Output head</span><small>tied · −524k</small></div>
+        </div>
+        <div class="share" data-a style="--i:4">
+          <h3 style="font-size:18px">Where the 1.86M parameters go</h3>
+          <div class="srow"><div class="top"><span>4 blocks</span><span class="mono">793k · 43%</span></div><div class="strack"><div class="sfill" style="width:43%;--i:0"></div></div></div>
+          <div class="srow"><div class="top"><span>Token embedding</span><span class="mono">524k · 28%</span></div><div class="strack"><div class="sfill vocab" style="width:28%;--i:1"></div></div></div>
+          <div class="srow"><div class="top"><span>Output head</span><span class="mono">524k · 28%</span></div><div class="strack"><div class="sfill vocab" style="width:28%;--i:2"></div></div></div>
+          <div class="srow"><div class="top"><span>Position embedding</span><span class="mono">16k · 1%</span></div><div class="strack"><div class="sfill" style="width:1%;--i:3"></div></div></div>
+          <div class="callout" style="padding:14px 16px"><p style="font-size:16px"><b class="worse">56%</b> of the model is the two vocabulary tables (orange). The blocks that actually process text are only 0.8M parameters. Tying the tables saves 524k.</p></div>
+          <p class="caption">Blue boxes: each is one checkpoint 6 experiment, tested one at a time against the 0.721 recipe.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5 CP0 -->
+  <section class="slide" aria-label="Checkpoint 0">
+    <div class="inner">
+      <div class="cp-head" data-a style="--i:0"><span class="n">0</span><div class="titles"><span class="eyebrow">Setup</span><h2>First, learn how much the numbers wobble</h2></div></div>
+      <div class="cols">
+        <div class="stack">
+          <div class="stat-row" data-a style="--i:1">
+            <div class="stat"><span class="num">±0.001</span><span class="eyebrow">seed noise</span></div>
+            <div class="stat"><span class="num worse">−19%</span><span class="eyebrow">speed when hot</span></div>
+            <div class="stat"><span class="num">900 → 300</span><span class="eyebrow">lines of code</span></div>
+          </div>
+          <ul class="takeaways">
+            <li data-a style="--i:2">Only changing the seed moved the score about ±0.001. Smaller differences are noise.</li>
+            <li data-a style="--i:3">No fan: after 1.7 minutes the chip heats up and slows down.</li>
+            <li data-a style="--i:4">So runs are compared at the same number of steps, never the same time.</li>
+          </ul>
+        </div>
+        <div class="stack" data-a="fade" style="--i:2">
+          <div class="chart" id="heat"></div>
+          <p class="caption">Training speed during one 12.7-minute run (journal's start, knee and end readings).</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 6 CP1 -->
+  <section class="slide" aria-label="Checkpoint 1">
+    <div class="inner">
+      <div class="cp-head" data-a style="--i:0"><span class="n">1</span><div class="titles"><span class="eyebrow">Data</span><h2>The grader was noisier than the model</h2></div></div>
+      <div class="cols">
+        <div class="stack">
+          <div class="stat-row" data-a style="--i:1">
+            <div class="stat"><span class="num worse">0.017</span><span class="eyebrow">noise, random grading</span></div>
+            <div class="stat"><span class="num better">0.003</span><span class="eyebrow">noise, fixed grading</span></div>
+          </div>
+          <ul class="takeaways">
+            <li data-a style="--i:2">Each run was graded on a different random 0.9% of the text. Fixing the grading text removed most of the noise.</li>
+            <li data-a style="--i:3">1M tokens seen 20 times: the model memorizes. The only clear data-size effect.</li>
+            <li data-a style="--i:4">Cleaning cut the alphabet from 229 to 94 characters. The score didn't move.</li>
+          </ul>
+        </div>
+        <div class="stack" data-a="fade" style="--i:2">
+          <div class="chart" id="datasize"></div>
+          <p class="caption">Validation loss, re-graded on the same text. Gray band: where all six full-data models landed.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 7 CP2 tokens -->
+  <section class="slide" aria-label="Checkpoint 2, tokens">
+    <div class="inner">
+      <div class="cp-head" data-a style="--i:0"><span class="n">2</span><div class="titles"><span class="eyebrow">Tokenizer</span><h2>Reading word pieces instead of letters</h2></div></div>
+      <p class="lede" data-a style="--i:1">I wrote a byte-pair-encoding tokenizer from scratch. Its token counts match Hugging Face's Rust tokenizer within 0.003%, and with a cache it's 3× faster.</p>
+      <div class="stack">
+        <div class="tokcount" data-a style="--i:2">as letters: <b>75</b> tokens</div>
+        <div class="tok chars" id="tokChars" style="--step:14ms;--base:350ms"></div>
+      </div>
+      <div class="stack">
+        <div class="tokcount" data-a style="--i:3">with our BPE: <b class="better">18</b> tokens</div>
+        <div class="tok" id="tokBpe" style="--step:70ms;--base:1400ms"></div>
+      </div>
+      <p class="caption" data-a style="--i:4">Real output of bpe.py at vocabulary 4,096. Same sentence, one quarter of the steps for the model.</p>
+    </div>
+  </section>
+
+  <!-- 8 CP2 vocab -->
+  <section class="slide" aria-label="Checkpoint 2, vocabulary size">
+    <div class="inner">
+      <div class="cp-head" data-a style="--i:0"><span class="n">2</span><div class="titles"><span class="eyebrow">Tokenizer · results</span><h2>The biggest single win: −0.436</h2></div></div>
+      <div class="cols">
+        <div class="stack" data-a="fade" style="--i:1">
+          <div class="chart" id="vocab"></div>
+          <p class="caption">Final exam by vocabulary size. Same model, same 5,000 steps.</p>
+        </div>
+        <ul class="takeaways">
+          <li data-a style="--i:2">Each doubling of the vocabulary helps, by less each time.</li>
+          <li data-a style="--i:3">Part of the win is more text: with 4,096 tokens, each step covers about 4× more story.</li>
+          <li data-a style="--i:4">Control: the letter model trained 4× longer, on the same text, only reached 1.079. The rest of the win is the word pieces themselves.</li>
+          <li data-a style="--i:5">Picked 4,096. At 8,192 the embedding table becomes most of the model.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- 9 CP3 -->
+  <section class="slide" aria-label="Checkpoint 3">
+    <div class="inner">
+      <div class="cp-head" data-a style="--i:0"><span class="n">3</span><div class="titles"><span class="eyebrow">Pipeline</span><h2>Longer memory lost, because it meant fewer examples</h2></div></div>
+      <div class="cols">
+        <div class="stack">
+          <p data-a style="--i:1">Each step sees 4,096 tokens: 32 windows of 128, or 4 windows of 1,024. Longer windows look further back but see fewer separate stories.</p>
+          <div class="stat-row" data-a style="--i:2">
+            <div class="stat"><span class="num">1.5%</span><span class="eyebrow">of a step is loading</span></div>
+            <div class="stat"><span class="num worse">3×</span><span class="eyebrow">memory at 1,024</span></div>
+            <div class="stat"><span class="num worse">+55%</span><span class="eyebrow">time at 1,024</span></div>
+          </div>
+          <ul class="takeaways">
+            <li data-a style="--i:3">The control (window 128, only 8 per step) scored 0.962. The real cost of long windows was the small batch.</li>
+          </ul>
+        </div>
+        <div class="stack" data-a="fade" style="--i:2">
+          <div class="chart" id="ctx"></div>
+          <p class="caption">Final exam, window length × windows per step.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 10 CP4 -->
+  <section class="slide" aria-label="Checkpoint 4">
+    <div class="inner">
+      <div class="cp-head" data-a style="--i:0"><span class="n">4</span><div class="titles"><span class="eyebrow">Framework</span><h2>PyTorch vs MLX: same answers, MLX 1.7× faster</h2></div></div>
+      <p data-a style="--i:1">The same GPT written twice. Both learn the same thing (PyTorch 0.801 / 0.800, MLX 0.800 / 0.799). Then a race at three model sizes.</p>
+      <div class="legend" data-a style="--i:2"><span><i class="box" style="background:var(--accent)"></i>PyTorch</span><span><i class="box" style="background:var(--hi)"></i>MLX</span></div>
+      <div class="chart wide" id="speed" data-a="fade" style="--i:2"></div>
+      <ul class="takeaways">
+        <li data-a style="--i:3">MLX won at every size. torch.compile only added 7–14%.</li>
+        <li data-a style="--i:4">Dropout off: with this much data the model never overfits. 0.800 vs 0.822.</li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- 11 CP5 LR + curves -->
+  <section class="slide" aria-label="Checkpoint 5, learning rate">
+    <div class="inner">
+      <div class="cp-head" data-a style="--i:0"><span class="n">5</span><div class="titles"><span class="eyebrow">Training</span><h2>Same model, better training</h2></div></div>
+      <div class="cols even">
+        <div class="stack">
+          <h3 data-a style="--i:1">The learning rate was never tested</h3>
+          <p data-a style="--i:2">1e-3 was set in checkpoint 0 and too timid. Anything from 3e-3 to 1e-2 is about equally good.</p>
+          <div class="chart" id="lr" data-a="fade" style="--i:3"></div>
+        </div>
+        <div class="stack">
+          <h3 data-a style="--i:1">Watching the recipe learn</h3>
+          <p data-a style="--i:2">Ahead from the start, then the WSD cool-down adds a late drop the baseline never gets.</p>
+          <div class="legend" data-a style="--i:3"><span><i style="background:var(--ink-3)"></i>baseline</span><span><i style="background:var(--accent)"></i>Muon only</span><span><i style="background:var(--better)"></i>combined</span></div>
+          <div class="chart" id="curve" data-a="fade" style="--i:3"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 12 CP5 deltas -->
+  <section class="slide" aria-label="Checkpoint 5, every experiment">
+    <div class="inner">
+      <div class="stack">
+        <div class="eyebrow" data-a style="--i:0">Checkpoint 5 · 23 runs</div>
+        <h2 data-a style="--i:1">One change at a time, then all the winners together</h2>
+        <div class="legend" data-a style="--i:2"><span><i class="box" style="background:var(--better)"></i>better</span><span><i class="box" style="background:var(--ink-3)"></i>within noise (±0.003)</span><span><i class="box" style="background:var(--worse)"></i>worse</span></div>
+      </div>
+      <div class="chart wide" id="deltas"></div>
+    </div>
+  </section>
+
+  <!-- 13 Muon -->
+  <section class="slide" aria-label="The Muon mystery">
+    <div class="inner">
+      <div class="stack">
+        <div class="eyebrow" data-a style="--i:0">Checkpoint 5 · a detective story</div>
+        <h2 data-a style="--i:1">The Muon mystery: worst optimizer, then best</h2>
+      </div>
+      <div class="story">
+        <div class="beat" data-a style="--i:2"><span class="eyebrow">1 · first try</span><span class="num worse">1.16</span><span>Muon scores far worse than anything else.</span></div>
+        <div class="beat" data-a style="--i:3"><span class="eyebrow">2 · suspect: compile</span><span class="num worse">still bad</span><span>Turning compilation off changed nothing.</span></div>
+        <div class="beat" data-a style="--i:4"><span class="eyebrow">3 · suspect: decay</span><span class="num better">2.62 vs 2.76</span><span>1,000-step test with weight decay off: suddenly ahead of AdamW.</span></div>
+        <div class="beat" data-a style="--i:5"><span class="eyebrow">4 · fixed</span><span class="num better">0.748</span><span>The best single change of the checkpoint.</span></div>
+      </div>
+      <div class="callout" data-a style="--i:6">
+        <h3>The cause</h3>
+        <p>MLX's Muon adds weight decay to the gradient <em>before</em> it normalizes the update. In a model this small the decay swamped the real signal. Fix: weight decay 0 for Muon only.</p>
+      </div>
+      <div class="callout good" data-a style="--i:7">
+        <h3>The new recipe: <span class="num better">0.7206</span> and <span class="num better">0.7217</span> on two seeds</h3>
+        <p><span class="mono">Muon 0.02</span> for the weight matrices, <span class="mono">AdamW 6e-3 → 6e-4</span> for the rest, WSD schedule, no weight decay.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 14 samples -->
+  <section class="slide" aria-label="Samples">
+    <div class="inner">
+      <div class="stack">
+        <div class="eyebrow" data-a style="--i:0">Read it yourself</div>
+        <h2 data-a style="--i:1">What 0.54 bits per byte sounds like</h2>
+      </div>
+      <div class="samples">
+        <div class="sample" data-a style="--i:2">
+          <div class="head"><span class="eyebrow">Letter model · CP 2</span><span class="num worse">1.258</span></div>
+          <blockquote>Once upon a time, there was a little boy named Tim. Tim <mark>lived in a small cat</mark> named Max. Tim loved to play in the water. <mark>Tom</mark> wanted to see the ball into a small house with him. One day, Tim found a big tree near the water <mark>so returns on too</mark>.</blockquote>
+          <p class="caption">Mostly grammatical, but it loses track inside a sentence, and Tim turns into Tom.</p>
+        </div>
+        <div class="sample" data-a style="--i:3">
+          <div class="head"><span class="eyebrow">Combined recipe · CP 5</span><span class="num better">0.721</span></div>
+          <blockquote>Once upon a time, there was a little bird named <mark class="ok">Bobo</mark>. <mark class="ok">Bobo</mark> loved to fly very high in the sky. He would fly high in the sky and play. One day, while <mark class="ok">Bobo</mark> was flying, he saw a big billboard. He flew down to the billboard and said, “Hello, bird! Can I fly too?”</blockquote>
+          <p class="caption">Keeps the name and one idea for a paragraph. The plot is still odd: he talks to a billboard.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 15 predictions -->
+  <section class="slide" aria-label="Predictions">
+    <div class="inner">
+      <div class="stack">
+        <div class="eyebrow" data-a style="--i:0">Keeping score</div>
+        <h2 data-a style="--i:1">Predictions I got wrong</h2>
+        <p class="lede" data-a style="--i:2">Most misses had one shape: I expected a change not to matter, and it did.</p>
+      </div>
+      <div class="score">
+        <div class="pred" data-a="pop" style="--i:3"><span class="verdict worse">✗ wrong</span><b>“WSD vs cosine will tie.”</b><span>WSD won by 0.030, ten times the noise.</span></div>
+        <div class="pred" data-a="pop" style="--i:4"><span class="verdict worse">✗ wrong</span><b>“Weight decay won't matter.”</b><span>Removing it helped 0.010, and it was what broke Muon.</span></div>
+        <div class="pred" data-a="pop" style="--i:5"><span class="verdict worse">✗ wrong</span><b>“Muon beats AdamW out of the box.”</b><span>It came out worst, until the bug was found.</span></div>
+        <div class="pred" data-a="pop" style="--i:6"><span class="verdict worse">✗ wrong</span><b>“5M tokens seen 4× will be worse.”</b><span>Within the noise. Only 20 repeats hurt.</span></div>
+        <div class="pred" data-a="pop" style="--i:7"><span class="verdict better">✓ right</span><b>“Fixed grading cuts noise to ~0.005.”</b><span>It fell to 0.003.</span></div>
+        <div class="pred" data-a="pop" style="--i:8"><span class="verdict better">✓ right</span><b>“PyTorch and MLX learn the same.”</b><span>0.800 vs 0.799, inside the noise.</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 16 next -->
+  <section class="slide" aria-label="What's next">
+    <div class="inner">
+      <div class="stack">
+        <div class="eyebrow" data-a style="--i:0">Where this goes</div>
+        <h2 data-a style="--i:1">Next: change the model itself</h2>
+        <p class="lede" data-a style="--i:2">Checkpoint 6 keeps the 0.721 recipe fixed and moves the architecture from GPT-2 toward a modern Llama-style model, one piece at a time.</p>
+      </div>
+      <div class="abl">
+        <span data-a="pop" style="--i:3">RoPE</span><span data-a="pop" style="--i:4">RMSNorm</span><span data-a="pop" style="--i:5">SwiGLU</span>
+        <span data-a="pop" style="--i:6">no biases</span><span data-a="pop" style="--i:7">tied embeddings</span><span data-a="pop" style="--i:8">GQA</span>
+        <span data-a="pop" style="--i:9">QK-norm</span><span data-a="pop" style="--i:10">deep vs wide</span><span data-a="pop" style="--i:11">head count</span>
+      </div>
+      <div class="road">
+        <div class="stop done" data-a style="--i:12"><span class="eyebrow">✓ 0–5</span>Setup → training</div>
+        <div class="stop next" data-a style="--i:13"><span class="eyebrow">Next · 6</span>Architecture</div>
+        <div class="stop" data-a style="--i:14"><span class="eyebrow">7</span>Scaling to 30M</div>
+        <div class="stop" data-a style="--i:15"><span class="eyebrow">8</span>Fast generation</div>
+        <div class="stop" data-a style="--i:16"><span class="eyebrow">9</span>Evaluation</div>
+        <div class="stop" data-a style="--i:17"><span class="eyebrow">10 – 11</span>Tuning, ship it</div>
+      </div>
+      <p class="caption" data-a style="--i:18">Every number in this deck comes from experiments/*/final.json, log.csv or JOURNAL.md. Noise floor: about ±0.003 bits per byte.</p>
+    </div>
+  </section>
+</main>
+
+<nav class="nav" aria-label="Slides">
+  <button id="prev" aria-label="Previous slide">←</button>
+  <div class="dots" id="dots"></div>
+  <span class="count" id="count">1 / 16</span>
+  <button id="next" aria-label="Next slide">→</button>
+</nav>
+
+<script>
+(() => {
+  const NS = 'http://www.w3.org/2000/svg';
+  const tip = document.getElementById('tip');
+  const el = (tag, attrs = {}, parent) => {
+    const e = document.createElementNS(NS, tag);
+    for (const k in attrs) e.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(e);
+    return e;
+  };
+  const txt = (parent, x, y, s, attrs = {}) => { const t = el('text', { x, y, ...attrs }, parent); t.textContent = s; return t; };
+  const showTip = (html, ev) => {
+    tip.innerHTML = html; tip.style.opacity = 1;
+    const r = ev.currentTarget.getBoundingClientRect();
+    const x = ev.clientX || (r.left + r.width / 2), y = ev.clientY || r.top;
+    tip.style.left = Math.min(window.innerWidth - tip.offsetWidth - 8, Math.max(8, x + 14)) + 'px';
+    tip.style.top = Math.max(8, y - tip.offsetHeight - 12) + 'px';
+  };
+  const hideTip = () => { tip.style.opacity = 0; };
+  const hover = (g, html) => {
+    g.classList.add('hit'); g.setAttribute('tabindex', '0');
+    g.addEventListener('pointermove', e => showTip(html, e));
+    g.addEventListener('pointerleave', hideTip);
+    g.addEventListener('focus', e => showTip(html, e));
+    g.addEventListener('blur', hideTip);
+  };
+  const svg = (id, w, h, label) => {
+    const s = el('svg', { viewBox: `0 0 ${w} ${h}`, role: 'img', 'aria-label': label });
+    document.getElementById(id).appendChild(s);
+    return s;
+  };
+  const lin = (d0, d1, r0, r1) => v => r0 + (v - d0) / (d1 - d0) * (r1 - r0);
+
+  // ---------- staircase ----------
+  {
+    const steps = [
+      { cp: 'CP 0–1', name: 'Letter model', v: 1.258, note: 'One token per character, 94-letter alphabet.' },
+      { cp: 'CP 2', name: 'Our BPE tokenizer', v: 0.822, note: '4,096 word pieces. −0.436, the biggest drop.' },
+      { cp: 'CP 3', name: 'Kept short context', v: 0.822, note: 'Longer windows tested and rejected.' },
+      { cp: 'CP 4', name: 'MLX, dropout off', v: 0.800, note: 'MLX 1.7× faster. Dropout 0.1 → 0: −0.022.' },
+      { cp: 'CP 5', name: 'Muon + WSD + higher LR', v: 0.721, note: 'Training recipe only, same model. −0.079.' },
+    ];
+    const W = 1000, H = 360, L = 56, R = 20, T = 34, B = 70;
+    const s = svg('stairs', W, H, 'Staircase: bits per byte from 1.258 to 0.721');
+    const y = lin(0.6, 1.3, H - B, T);
+    const cw = (W - L - R) / steps.length;
+    [0.6, 0.8, 1.0, 1.2].forEach(v => {
+      el('line', { x1: L, x2: W - R, y1: y(v), y2: y(v), class: 'gridl' }, s);
+      txt(s, L - 10, y(v) + 4, v.toFixed(1), { 'text-anchor': 'end' });
+    });
+    txt(s, L - 10, T - 16, 'bits/byte', { 'text-anchor': 'end', 'font-size': 11 });
+    let d = '';
+    steps.forEach((st, i) => { const x0 = L + i * cw; d += (i ? `V${y(st.v)}` : `M${x0},${y(st.v)}`) + `H${x0 + cw}`; });
+    el('path', { d: d + `V${H - B}H${L}Z`, fill: 'var(--accent)', opacity: .10, class: 'fadein', style: '--dl:1.2s' }, s);
+    el('path', { d, fill: 'none', stroke: 'var(--accent)', 'stroke-width': 3, pathLength: 1, class: 'drawl', style: '--dl:.3s;animation-duration:2.2s' }, s);
+    steps.forEach((st, i) => {
+      const x0 = L + i * cw, cx = x0 + cw / 2, dl = `--dl:${(0.5 + i * 0.4).toFixed(2)}s`;
+      const g = el('g', {}, s);
+      el('rect', { x: x0, y: T, width: cw, height: H - B - T, fill: 'transparent', class: 'mark' }, g);
+      el('circle', { cx, cy: y(st.v), r: 7, fill: i === steps.length - 1 ? 'var(--better)' : 'var(--accent)', stroke: 'var(--paper)', 'stroke-width': 2, class: 'dot', style: dl }, g);
+      txt(g, cx, y(st.v) - 18, st.v.toFixed(3), { class: 'big fadein', 'text-anchor': 'middle', style: dl });
+      txt(g, cx, H - B + 24, st.cp, { 'text-anchor': 'middle', 'font-size': 11 });
+      txt(g, cx, H - B + 44, st.name, { class: 'lbl', 'text-anchor': 'middle' });
+      hover(g, `<b>${st.cp} · ${st.name}</b><br>${st.v.toFixed(3)} bits/byte<br>${st.note}`);
+    });
+    el('line', { x1: L, x2: W - R, y1: H - B, y2: H - B, class: 'axis' }, s);
+  }
+
+  // ---------- bits cards ----------
+  {
+    const cards = [
+      { v: '8', label: 'Plain text file', note: '8 yes/no bits per letter, no guessing at all.', n: 8 },
+      { v: '1.258', label: 'Letter model', note: 'Needs about 1¼ questions per letter.', n: 1.258 },
+      { v: '0.721', label: 'Today’s model', note: 'Less than one. Many letters are a sure thing.', n: 0.721 },
+    ];
+    const box = document.getElementById('bits');
+    cards.forEach((c, ci) => {
+      const d = document.createElement('div'); d.className = 'bitcard'; d.dataset.a = ''; d.style.setProperty('--i', 3 + ci);
+      d.style.setProperty('--base', (500 + ci * 500) + 'ms');
+      let sq = '';
+      for (let i = 0; i < 8; i++) {
+        const f = Math.max(0, Math.min(1, c.n - i));
+        sq += f >= 1 ? `<i style="--q:${i}"></i>` : f > 0 ? `<i class="part" style="--q:${i};--p:${Math.round(f * 100)}%"></i>` : `<i class="off" style="--q:${i}"></i>`;
+      }
+      d.innerHTML = `<span class="eyebrow">${c.label}</span><span class="num">${c.v}</span><div class="qbar" aria-hidden="true">${sq}</div><p style="font-size:16px;color:var(--ink-2)">${c.note}</p>`;
+      box.appendChild(d);
+    });
+  }
+
+  // ---------- line chart ----------
+  function lineChart(id, { series, xDom, yDom, xTicks, yTicks, xFmt = v => v, yFmt = v => v, xLabel, yLabel, xlog = false, W = 520, H = 300, band }) {
+    const L = 52, R = 16, T = 22, B = 46;
+    const s = svg(id, W, H, yLabel + ' by ' + xLabel);
+    const fx = xlog ? Math.log10 : (v => v);
+    const x = lin(fx(xDom[0]), fx(xDom[1]), L, W - R), X = v => x(fx(v));
+    const y = lin(yDom[0], yDom[1], H - B, T);
+    if (band) el('rect', { x: L, width: W - L - R, y: y(band[1]), height: y(band[0]) - y(band[1]), fill: 'var(--ink-3)', opacity: .15, class: 'fadein', style: '--dl:.2s' }, s);
+    (yTicks || []).forEach(v => { el('line', { x1: L, x2: W - R, y1: y(v), y2: y(v), class: 'gridl' }, s); txt(s, L - 8, y(v) + 4, yFmt(v), { 'text-anchor': 'end' }); });
+    xTicks.forEach(v => txt(s, X(v), H - B + 18, xFmt(v), { 'text-anchor': 'middle' }));
+    el('line', { x1: L, x2: W - R, y1: H - B, y2: H - B, class: 'axis' }, s);
+    txt(s, (L + W - R) / 2, H - 6, xLabel, { 'text-anchor': 'middle', 'font-size': 11 });
+    txt(s, 4, T - 8, yLabel, { 'font-size': 11 });
+    series.forEach((sr, si) => {
+      const d = sr.pts.map((p, i) => (i ? 'L' : 'M') + X(p[0]) + ',' + y(p[1])).join('');
+      el('path', { d, fill: 'none', stroke: sr.color, 'stroke-width': sr.w || 2.5, 'stroke-linejoin': 'round', pathLength: 1, class: 'drawl', style: `--dl:${0.3 + si * 0.35}s` }, s);
+      sr.pts.forEach((p, i) => {
+        const g = el('g', {}, s);
+        const dl = `--dl:${(0.4 + si * 0.35 + (i / sr.pts.length) * 1.3).toFixed(2)}s`;
+        el('circle', { cx: X(p[0]), cy: y(p[1]), r: 14, fill: 'transparent' }, g);
+        if (sr.dots !== false) el('circle', { cx: X(p[0]), cy: y(p[1]), r: 4.5, fill: sr.color, stroke: 'var(--paper)', 'stroke-width': 2, class: 'mark dot', style: dl }, g);
+        if (sr.labels) txt(g, X(p[0]), y(p[1]) - 12, p[2] || yFmt(p[1]), { 'text-anchor': 'middle', fill: 'var(--ink)', class: 'fadein', style: dl });
+        hover(g, `${sr.name ? '<b>' + sr.name + '</b><br>' : ''}${xLabel}: ${p[3] || xFmt(p[0])}<br>${yLabel}: ${p[1]}`);
+      });
+    });
+    return { s, X, y, H, T, B };
+  }
+
+  lineChart('heat', {
+    series: [{ name: 'tokens/s', color: 'var(--worse)', pts: [[0, 160], [1.7, 160], [12.7, 129]], labels: true }],
+    xDom: [0, 13], yDom: [100, 175], xTicks: [0, 2, 4, 6, 8, 10, 12], yTicks: [100, 125, 150, 175],
+    xFmt: v => v + ' min', yFmt: v => v + 'k', xLabel: 'minutes into the run', yLabel: 'tokens per second (k)'
+  });
+
+  lineChart('datasize', {
+    series: [{ name: 'val loss', color: 'var(--accent)', labels: true,
+      pts: [[1, 0.9107, '0.911', '1M (seen 20×)'], [5, 0.8759, '0.876', '5M (seen 4×)'], [20, 0.8727, '0.873', '20M (seen once)'], [2200, 0.8744, '0.874', 'all 2.2B']] }],
+    xDom: [0.7, 3200], yDom: [0.85, 0.925], xlog: true, xTicks: [1, 5, 20, 2200], band: [0.8700, 0.8776],
+    xFmt: v => v >= 1000 ? 'all' : v + 'M', yFmt: v => v.toFixed(2), xLabel: 'training tokens available', yLabel: 'val loss'
+  });
+
+  lineChart('vocab', {
+    series: [{ name: 'final exam', color: 'var(--accent)', labels: true,
+      pts: [[256, 1.2577, '1.258', 'letters (94)'], [512, 1.0226], [1024, 0.9352], [2048, 0.8777], [4096, 0.8218, '0.822 ★'], [8192, 0.7974]].map(p => [p[0], p[1], p[2] || p[1].toFixed(3), p[3]]) }],
+    xDom: [200, 10000], yDom: [0.7, 1.35], xlog: true, xTicks: [256, 512, 1024, 2048, 4096, 8192], yTicks: [0.8, 1.0, 1.2],
+    xFmt: v => v === 256 ? 'letters' : v >= 1024 ? (v / 1024) + 'k' : v, yFmt: v => v.toFixed(1), xLabel: 'vocabulary size', yLabel: 'bits/byte'
+  });
+
+  // ---------- horizontal bars ----------
+  function hbars(id, rows, { dom, W = 520, rowH = 34, L = 170, fmt = v => v.toFixed(3), zero = null, tipFn, stagger = 90 }) {
+    const R = 64, T = 8, H = T + rows.length * rowH + 8;
+    const s = svg(id, W, H, 'bar chart');
+    const x = lin(dom[0], dom[1], L, W - R);
+    const z = zero == null ? dom[0] : zero;
+    if (zero != null) el('line', { x1: x(z), x2: x(z), y1: 0, y2: H, stroke: 'var(--ink-3)' }, s);
+    rows.forEach((r, i) => {
+      const g = el('g', {}, s);
+      const yc = T + i * rowH + rowH / 2, right = r.v >= z, dl = `--dl:${(0.25 + i * stagger / 1000).toFixed(2)}s`;
+      el('rect', { x: 0, y: yc - rowH / 2, width: W, height: rowH, fill: 'transparent' }, g);
+      const a = x(Math.min(z, r.v)), b = x(Math.max(z, r.v));
+      el('rect', { x: a, y: yc - 9, width: Math.max(2, b - a), height: 18, rx: 4, fill: r.color, class: 'mark grow', style: `${dl};transform-origin:${right ? 'left' : 'right'} center` }, g);
+      txt(g, L - 10, yc + 4, r.label, { 'text-anchor': 'end', class: 'lbl', style: r.bold ? 'font-weight:800' : '' });
+      txt(g, right ? b + 6 : a - 6, yc + 4, r.text || fmt(r.v), { 'text-anchor': right ? 'start' : 'end', fill: 'var(--ink)', class: 'fadein', style: `--dl:${(0.7 + i * stagger / 1000).toFixed(2)}s` });
+      hover(g, tipFn ? tipFn(r) : `<b>${r.label}</b><br>${r.text || fmt(r.v)}`);
+    });
+  }
+
+  hbars('ctx', [
+    { label: '128 × 32', v: 0.8218, color: 'var(--better)' },
+    { label: '256 × 16', v: 0.8297, color: 'var(--ink-3)' },
+    { label: '512 × 8', v: 0.8541, color: 'var(--worse)' },
+    { label: '1024 × 4', v: 0.8945, color: 'var(--worse)' },
+    { label: 'control: 128 × 8', v: 0.9617, color: 'var(--worse)' },
+  ], { dom: [0.78, 1.0], L: 140, stagger: 160, tipFn: r => `<b>context ${r.label}</b><br>${r.v} bits/byte` });
+
+  {
+    const data = {
+      'tiny · 1.9M': { tf: 104948, tc: 116707, tb: 128846, mn: 130903, mf: 187247, mb: 209619 },
+      'small · 6.9M': { tf: 32430, tc: 36912, tb: 53352, mn: 39411, mf: 53295, mb: 78079 },
+      'medium · 17.4M': { tf: 13591, tc: 14481, tb: 20156, mn: 17032, mf: 23062, mb: 26171 },
+    };
+    const names = [['tf', 'PyTorch fp32'], ['tc', 'PyTorch compiled'], ['tb', 'PyTorch bf16'], ['mn', 'MLX not compiled'], ['mf', 'MLX fp32'], ['mb', 'MLX bf16']];
+    const W = 1000, panelW = (W - 150) / 3, rowH = 26, T = 34, H = T + names.length * rowH + 10, L = 140;
+    const s = svg('speed', W, H, 'Speed of PyTorch vs MLX at three model sizes');
+    names.forEach(([k, n], i) => txt(s, L - 10, T + i * rowH + rowH / 2 + 4, n, { 'text-anchor': 'end', class: 'lbl' }));
+    Object.entries(data).forEach(([size, d], p) => {
+      const x0 = L + p * (panelW + 5), x = lin(0, 2.6, x0, x0 + panelW - 40);
+      txt(s, x0, 16, size + ' params', { class: 'lbl' });
+      el('line', { x1: x(1), x2: x(1), y1: T - 4, y2: H - 6, stroke: 'var(--ink-3)', 'stroke-dasharray': '2 3' }, s);
+      names.forEach(([k, n], i) => {
+        const v = d[k] / d.tf, yc = T + i * rowH + rowH / 2, dl = `--dl:${(0.2 + p * 0.3 + i * 0.08).toFixed(2)}s`;
+        const g = el('g', {}, s);
+        el('rect', { x: x0, y: yc - rowH / 2, width: panelW, height: rowH, fill: 'transparent' }, g);
+        el('rect', { x: x(0), y: yc - 8, width: x(v) - x(0), height: 16, rx: 3, fill: k[0] === 't' ? 'var(--accent)' : 'var(--hi)', class: 'mark grow', style: `${dl};transform-origin:left center` }, g);
+        txt(g, x(v) + 5, yc + 4, v.toFixed(2) + '×', { fill: 'var(--ink)', class: 'fadein', style: `--dl:${(0.8 + p * 0.3 + i * 0.08).toFixed(2)}s` });
+        hover(g, `<b>${n} · ${size}</b><br>${Math.round(d[k] / 1000)}k tokens/s<br>${v.toFixed(2)}× PyTorch fp32`);
+      });
+    });
+  }
+
+  lineChart('lr', {
+    series: [{ name: 'AdamW', color: 'var(--accent)', labels: true, pts: [[3e-4, 0.9237], [1e-3, 0.7998, '0.800 (old)'], [2e-3, 0.7708], [3e-3, 0.7667], [6e-3, 0.7644, '0.764'], [1e-2, 0.7651]].map(p => [p[0], p[1], p[2] || p[1].toFixed(3)]) }],
+    xDom: [2e-4, 1.5e-2], yDom: [0.72, 0.96], xlog: true, xTicks: [3e-4, 1e-3, 3e-3, 1e-2], yTicks: [0.75, 0.8, 0.85, 0.9, 0.95],
+    xFmt: v => v.toExponential(0), yFmt: v => v.toFixed(2), xLabel: 'peak learning rate', yLabel: 'bits/byte'
+  });
+
+  {
+    const steps = [500, 1000, 1500, 2000, 2500, 3000, 3500, 4000, 4500, 5000];
+    const mk = arr => steps.map((st, i) => [st, arr[i]]);
+    const r = lineChart('curve', {
+      series: [
+        { name: 'baseline', color: 'var(--ink-3)', dots: false, pts: mk([1.1327, 1.0043, 0.9432, 0.9000, 0.8671, 0.8411, 0.8216, 0.8082, 0.7981, 0.7923]) },
+        { name: 'Muon only', color: 'var(--accent)', dots: false, pts: mk([1.0824, 0.9529, 0.8872, 0.8450, 0.8142, 0.7887, 0.7688, 0.7557, 0.7456, 0.7396]) },
+        { name: 'combined recipe', color: 'var(--better)', w: 3, dots: false, pts: mk([0.9994, 0.9026, 0.8554, 0.8244, 0.8055, 0.7913, 0.7781, 0.7704, 0.7411, 0.7133]) },
+      ],
+      xDom: [500, 5000], yDom: [0.68, 1.15], xTicks: [500, 1000, 2000, 3000, 4000, 5000], yTicks: [0.7, 0.8, 0.9, 1.0, 1.1],
+      yFmt: v => v.toFixed(1), xLabel: 'training step', yLabel: 'bits/byte (eval batches)'
+    });
+    el('rect', { x: r.X(4000), y: r.T, width: r.X(5000) - r.X(4000), height: r.H - r.B - r.T, fill: 'var(--better)', opacity: .08, class: 'fadein', style: '--dl:1.6s' }, r.s);
+    txt(r.s, r.X(4500), r.T + 16, 'WSD cool-down', { 'text-anchor': 'middle', fill: 'var(--better)', 'font-size': 11, class: 'fadein', style: '--dl:1.6s' });
+  }
+
+  {
+    const base = 0.7998, noise = 0.003;
+    const runs = [
+      ['combined recipe', 0.7206, true], ['Muon 0.02', 0.7476], ['Muon 0.01', 0.7487], ['LR 6e-3', 0.7644], ['LR 1e-2', 0.7651],
+      ['WSD schedule', 0.7699], ['Muon 0.04', 0.7707], ['batch 16 (2× steps)', 0.7789], ['no weight decay', 0.7898], ['Lion 3e-4', 0.7914],
+      ['warmup 1000', 0.7950], ['warmup 0', 0.7981], ['no clipping', 0.8006], ['scaled init', 0.8053], ['constant LR', 0.8068],
+      ['batch 64 (½ steps)', 0.8315], ['Lion 1e-4', 0.8637], ['batch 128 (¼ steps)', 0.8856], ['LR 3e-4', 0.9237],
+    ];
+    hbars('deltas', runs.map(([label, v, bold]) => {
+      const d = v - base;
+      return { label, v: d, bold, raw: v, text: (d > 0 ? '+' : '−') + Math.abs(d).toFixed(3),
+        color: d < -noise ? 'var(--better)' : d > noise ? 'var(--worse)' : 'var(--ink-3)' };
+    }), { dom: [-0.1, 0.13], zero: 0, W: 1000, rowH: 26, L: 190, stagger: 55,
+      tipFn: r => `<b>${r.label}</b><br>${r.raw.toFixed(4)} bits/byte<br>${r.text} vs baseline 0.7998` });
+  }
+
+  {
+    const sent = 'Once upon a time, there was a little girl named Lily. She loved to explore.';
+    const bpe = ["Once", " upon", " a", " time", ",", " there", " was", " a", " little", " girl", " named", " Lily", ".", " She", " loved", " to", " explore", "."];
+    const fill = (id, arr) => { const b = document.getElementById(id); arr.forEach((t, i) => { const s = document.createElement('span'); s.style.setProperty('--t', i); s.textContent = t.replace(/ /g, '·'); b.appendChild(s); }); };
+    fill('tokChars', [...sent]);
+    fill('tokBpe', bpe);
+  }
+
+  document.querySelectorAll('[data-tip]').forEach(e => hover(e, e.dataset.tip));
+
+  // score bars for the picture slide: illustrative heights, one clear winner
+  {
+    const s = document.getElementById('scorebars');
+    const hs = [30, 55, 22, 70, 40, 18, 62, 35, 48, 25, 80, 33, 20, 58, 44, 200, 38, 27, 66, 30, 52, 24, 41, 36];
+    hs.forEach((h, i) => el('rect', { x: 4 + i * 8, y: 220 - h, width: 5, height: h, class: 'growv',
+      style: `fill:${h === 200 ? 'var(--hi)' : 'var(--accent)'};opacity:${h === 200 ? 1 : .7};transform-origin:bottom;--dl:${(0.5 + i * 0.03).toFixed(2)}s` }, s));
+  }
+
+  // ---------- deck navigation ----------
+  const deck = document.getElementById('deck');
+  const slides = [...deck.querySelectorAll('.slide')];
+  const dots = document.getElementById('dots');
+  const prev = document.getElementById('prev'), next = document.getElementById('next');
+  const count = document.getElementById('count'), progress = document.getElementById('progress');
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let cur = -1;
+
+  slides.forEach((s, i) => {
+    const b = document.createElement('button');
+    b.setAttribute('aria-label', `Slide ${i + 1}: ${s.getAttribute('aria-label')}`);
+    b.addEventListener('click', () => go(i));
+    dots.appendChild(b);
+  });
+
+  function countDown() {
+    const n = document.getElementById('countNum');
+    if (reduce) return;
+    const from = 1.258, to = 0.721, dur = 1800, t0 = performance.now();
+    const tick = t => {
+      const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3);
+      n.textContent = (from + (to - from) * e).toFixed(3);
+      if (k < 1) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  }
+
+  function activate(i) {
+    if (i === cur) return;
+    cur = i;
+    hideTip();
+    slides.forEach(s => s.classList.remove('play'));
+    void slides[i].offsetWidth;
+    slides[i].classList.add('play');
+    slides[i].scrollTop = 0;
+    if (i === 0) countDown();
+    [...dots.children].forEach((d, j) => d.setAttribute('aria-current', j === i ? 'true' : 'false'));
+    count.textContent = `${i + 1} / ${slides.length}`;
+    progress.style.width = ((i + 1) / slides.length * 100) + '%';
+    prev.disabled = i === 0; next.disabled = i === slides.length - 1;
+    const h = '#slide-' + (i + 1);
+    if (location.hash !== h) { try { history.replaceState(null, '', h); } catch (e) {} }
+  }
+
+  function go(i) {
+    i = Math.max(0, Math.min(slides.length - 1, i));
+    deck.scrollTo({ left: slides[i].offsetLeft, behavior: reduce ? 'auto' : 'smooth' });
+    activate(i);
+  }
+
+  prev.addEventListener('click', () => go(cur - 1));
+  next.addEventListener('click', () => go(cur + 1));
+  document.addEventListener('keydown', e => {
+    if (e.target.closest && e.target.closest('input, textarea')) return;
+    if (['ArrowRight', 'PageDown'].includes(e.key) || (e.key === ' ' && !e.shiftKey)) { e.preventDefault(); go(cur + 1); }
+    else if (['ArrowLeft', 'PageUp'].includes(e.key) || (e.key === ' ' && e.shiftKey)) { e.preventDefault(); go(cur - 1); }
+    else if (e.key === 'Home') { e.preventDefault(); go(0); }
+    else if (e.key === 'End') { e.preventDefault(); go(slides.length - 1); }
+  });
+
+  // swipes / trackpad: settle on whichever slide is in view
+  let settle;
+  deck.addEventListener('scroll', () => {
+    clearTimeout(settle);
+    settle = setTimeout(() => activate(Math.round(deck.scrollLeft / deck.clientWidth)), 90);
+  }, { passive: true });
+  window.addEventListener('resize', () => { deck.scrollLeft = slides[cur].offsetLeft; });
+  window.addEventListener('hashchange', () => {
+    const m = /^#slide-(\d+)$/.exec(location.hash);
+    if (m && +m[1] - 1 !== cur) go(+m[1] - 1);
+  });
+
+  const m = /^#slide-(\d+)$/.exec(location.hash);
+  const start = m ? Math.max(0, Math.min(slides.length - 1, +m[1] - 1)) : 0;
+  deck.scrollLeft = slides[start].offsetLeft;
+  activate(start);
+})();
+</script>
