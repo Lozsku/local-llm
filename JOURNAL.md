@@ -151,3 +151,36 @@ Predictions, before running:
 - HF tokenizers trains and encodes 50-100× faster than ours, with about the same compression as ours with the split
   (same algorithm, same split).
 - tiktoken has 50,257 tokens learned on web text, so almost every common word is one token: about 4 characters per token.
+
+Results:
+
+| tokenizer | train (vocab 512, 1 MB) | encode 1 MB | chars/token | round trip |
+|---|---|---|---|---|
+| ours, no split | 16.8 s | 0.06 MB/s | 2.43 | exact |
+| ours, GPT-2 split | 0.8 s | 16.1 MB/s | 2.41 | exact |
+| HF tokenizers | 0.1 s | 4.9 MB/s (23.8 with `encode_batch`) | 2.41 | exact |
+| tiktoken gpt2 | already trained | 36.7 MB/s | 3.95 | exact |
+
+```
+ours, no split      Once upon a tim | e,  | there was a  | little  | g | ir | l  | named  | Lil | y | .
+ours, GPT-2 split   Once |  upon |  a |  time | , |  there |  was |  a |  little |  gir | l |  named |  Lily | .
+HF tokenizers       Once |  upon |  a |  time | , |  there |  was |  a |  little |  gir | l |  named |  Lily | .
+tiktoken gpt2       Once |  upon |  a |  time | , |  there |  was |  a |  little |  girl |  named |  Lily | .
+```
+
+- **The split fixes the flaw**: ` time` and ` Lily` are whole, and the space now sits at the *start* of words, like GPT-2.
+- **Our BPE matches Hugging Face's**: the same splits, and 415,708 vs 415,695 tokens on 1 MB (13 apart, from ties
+  between equally common pairs). 50 lines of Python reproduce the production algorithm.
+- **Compression barely dropped** (2.43 → 2.41, predicted 2.2). The phrase tokens looked impressive but saved little:
+  most of the gain comes from common words, which the split keeps.
+- **Speed surprise: our Python encoder beat HF's Rust one** (16.1 vs 4.9 MB/s on one string). Not because Python is
+  fast: TinyStories has only 4,632 distinct words in 1 MB, so after splitting, almost every word is already in the
+  cache and encoding is a dictionary lookup. HF in parallel (`encode_batch`) reaches 23.8 MB/s, and tiktoken 36.7.
+  On varied web text the cache would help far less.
+- Training with the split is 20× faster (0.8 s vs 16.8 s) for the same reason: 4,632 distinct chunks instead of
+  1 million bytes. HF is still 8× faster. Vocab 4096 takes 7.5 s with ours, fast enough to use ours from now on.
+- tiktoken compresses best (3.95) because it has 50,257 tokens, 100× more than ours. That is the vocabulary-size
+  question for 2.4.
+
+Lesson: the algorithm is simple, and how fast it runs depends more on the data (how repetitive it is) than on the
+language it is written in.
