@@ -258,3 +258,16 @@ Lessons:
   context per window. The cost is speed per token and the size of the vocabulary layers.
 - **Decision:** from now on, the default dataset is `ts-bpe4096`. 8192 is 0.025 better but 27% slower per token, and
   already 72% vocabulary. 4096 keeps the model mostly "model". (Revisit at checkpoint 7, where models get bigger.)
+
+## Checkpoint 3: Data pipeline (2026-12-12)
+
+From now on the default is our BPE with 4096 tokens (`config/tinystories.py`). Baseline: final exam 0.822 bpb.
+
+**3.1 Is loading data the bottleneck?** Each step, `get_batch` picks 32 random windows from the memmap file, copies
+them into PyTorch tensors and sends them to the GPU. Measured with Python's built-in profiler, no new code:
+`uv run python -m cProfile -s tottime train.py config/tinystories.py --max_iters=500`.
+
+Predictions, before running:
+- `get_batch` takes under 5% of the time. The GPU work dominates.
+- Since the training loop never waits for the GPU (no `.item()` until evaluation), the CPU runs ahead, and the waiting
+  shows up somewhere unexpected in the profile.
