@@ -632,3 +632,39 @@ Predictions, before running:
 - `cp6-v2` (Llama style): the gains overlap a bit (RoPE and QK-norm both change attention), so about −0.018:
   **0.702**, not 0.720 − 0.027.
 - `cp6-v2-tied`: +0.003 on top of that, 0.705, with 1.32M parameters.
+
+Results:
+
+| Run | Seed 1337 | Seed 2 | Mean | Δ vs baseline 0.721 |
+|---|---|---|---|---|
+| baseline (GPT-2 style) | 0.7204 | 0.7217 (cp5) | 0.7211 | |
+| RoPE | 0.7116 | 0.7108 | 0.7112 | **−0.010** |
+| QK-norm | 0.7119 | 0.7124 | 0.7122 | **−0.009** |
+| SwiGLU | 0.7129 | 0.7172 | 0.7151 | −0.006 (the seeds disagree by 0.004) |
+| RMSNorm | 0.7189 | 0.7200 | 0.7195 | −0.002, about the noise |
+| **v2** (RoPE + RMSNorm + SwiGLU + no bias + QK-norm) | **0.6997** | **0.7011** | **0.7004** | **−0.021** |
+| **v2 + tied embeddings** (1.32M parameters) | **0.7004** | **0.7022** | **0.7013** | **−0.020** |
+
+- Second seeds: as predicted. RoPE and QK-norm are solid; SwiGLU is real but noisier; RMSNorm is within noise.
+- **v2: 0.7004, better than predicted (0.702).** The gains overlap less than I guessed: −0.021 out of a −0.027 sum.
+  Below 0.70 for the first time.
+- **Tied embeddings are free in v2**: 0.001 worse (inside the noise), with 28% fewer parameters (1.84M → 1.32M).
+  Alone they cost 0.003; in v2 nothing. I predicted +0.003.
+- The v2 sample keeps its characters through a whole story: "Billy ... the big bird ... became good friends ... And
+  they played at the big tree until it was time to go home." Still repeats itself ("a big tree near a big tree").
+
+![every architecture change vs the GPT-2 baseline](docs/media/cp6-architecture.png)
+
+(Chart: `docs/media/cp6_charts.py`.)
+
+Lessons:
+- **The modern recipe is a sum of small wins.** No single change beat −0.010; together they make −0.021. Each one
+  alone would be easy to dismiss as noise with a worse noise floor.
+- **Some "standard" choices matter a lot only in the negative:** post-norm (+0.045) and no position (+0.017) are
+  where the big numbers were. The modern defaults mostly avoid mistakes.
+- **A third of the model was optional.** Tying the embeddings removes 524k parameters for nothing. At 1.3M, more
+  than a third of the model is still the vocabulary table: something to remember when scaling in checkpoint 7.
+
+**Decision:** v2 with tied embeddings is the new default in `train_mlx.py` (RoPE, RMSNorm, SwiGLU, no biases,
+QK-norm, tied). 1,316,224 parameters, **0.701 bpb**. Baseline for checkpoint 7. GQA and the depth/width question are
+revisited when the model grows (checkpoint 7) and when generation speed matters (checkpoint 8).

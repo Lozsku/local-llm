@@ -52,15 +52,16 @@ start = '\n'
 dtype = 'float32'      # or 'bfloat16': the whole model in 16 bits
 compile = True         # mx.compile the training step
 final_exam = True      # bits per byte on the whole val set at the end
-# architecture (checkpoint 6); the defaults are the GPT-2 style baseline
-pos_enc = 'learned'    # 'learned' table, 'rope' (rotate q and k), 'alibi' (distance penalty), or 'none'
-norm = 'layernorm'     # or 'rmsnorm' (no mean, no shift)
+# architecture: the checkpoint 6 "v2" model (0.701 bpb). The GPT-2 baseline (0.721) was:
+# --pos_enc=learned --norm=layernorm --mlp=gelu --bias=True --tie_embeddings=False --qk_norm=False
+pos_enc = 'rope'       # 'learned' table, 'rope' (rotate q and k), 'alibi' (distance penalty), or 'none'
+norm = 'rmsnorm'       # or 'layernorm' (subtract the mean, scale and shift)
 norm_first = True      # True: norm before each sublayer (GPT-2). False: after the residual add (original Transformer)
-mlp = 'gelu'           # or 'swiglu': gated, hidden 8/3 * n_embd so the parameter count stays the same
-bias = True            # biases in every Linear and LayerNorm
-tie_embeddings = False # the output head reuses the token embedding table
+mlp = 'swiglu'         # or 'gelu'. swiglu: gated, hidden 8/3 * n_embd so the parameter count stays the same
+bias = False           # biases in every Linear and LayerNorm
+tie_embeddings = True  # the output head reuses the token embedding table (28% fewer parameters, same quality)
 n_kv_head = 0          # heads for keys and values: 0 = same as n_head, fewer = GQA, 1 = MQA
-qk_norm = False        # RMSNorm on queries and keys
+qk_norm = True         # RMSNorm on queries and keys
 # -----------------------------------------------------------------------------
 setting_names = [k for k, v in globals().items() if isinstance(v, (int, float, str)) and not k.startswith('_')]
 for arg in sys.argv[1:]:

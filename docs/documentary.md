@@ -24,7 +24,8 @@ Each chapter has: **the hook** (the question that opens it), **what happened**, 
 | 2026-12-12 | Vocabulary size: 1.26 → 0.80 bits per byte, bigger keeps winning | `0dfad41` |
 | 2026-12-12 | Checkpoint 3: the profiler's false alarm; longer context loses | `ef80435` |
 | 2026-12-12 | Checkpoint 4: the same model in MLX learns the same, 1.7× faster | `11ebe03` |
-| 2026-12-12 | Checkpoint 5: 24 training experiments; the Muon bug; 0.800 → 0.721 | (this commit) |
+| 2026-12-12 | Checkpoint 5: 24 training experiments; the Muon bug; 0.800 → 0.721 | `b6ab9e8` |
+| 2026-12-13 | Checkpoint 6: GPT-2 → Llama style, one part at a time; 0.721 → 0.701 with 28% fewer parameters | (this commit) |
 
 ---
 
@@ -292,6 +293,41 @@ Muon 1.16 → 0.748 after the fix · 0.800 → 0.721.
 Once upon a time, there was a little bird named Bobo. Bobo loved to fly very high in the sky. He would fly high in
 the sky and play.
 One day, while Bobo was flying, he saw a big billboard. The billboard was standing in a tree.
+```
+
+---
+
+## Chapter 6: Rebuilding the engine
+
+**The hook.** The model so far is a 2019 design, GPT-2. Since then, every big model has quietly swapped its parts:
+Llama, Mistral and others use different position tricks, norms and layers. Do those swaps matter for a model this
+small, or are they only for giants?
+
+**What happened.** The training recipe was frozen and the model was rebuilt one part at a time: 15 variants, from
+how positions are encoded, to which normalization is used, to the shape of the layers. Every switch is one setting in
+the training script, so each experiment is a single flag.
+
+**The surprise.** No single modern part was a big win: the best three (RoPE, QK-norm, SwiGLU) each gave about
+1%. But together they gave 3%, and pushed the score below 0.70 for the first time. The biggest numbers were on the
+*other* side: putting the normalization in the old place cost 6%, and removing position information cost 2%.
+Modern defaults are mostly mistakes avoided.
+
+**The bonus.** Sharing one table between the input and the output removed 524,000 parameters, 28% of the model,
+and cost nothing.
+
+**Numbers for the screen.** 18 runs · RoPE −0.010 · QK-norm −0.009 · SwiGLU −0.006 · post-norm +0.045 ·
+0.721 → 0.701 · 1.86M → 1.32M parameters.
+
+**Visuals.**
+- [`media/cp6-architecture.png`](media/cp6-architecture.png): every change as a bar, the combined model at the top
+- The explainer page's two architecture slides (`docs/explainer.html`): the flow picture, then GPT-2 vs Llama style
+- Idea: one block drawn on screen, each part swapping colour as its experiment result appears
+
+**After checkpoint 6** (1.32M parameters, Llama style):
+```
+Once upon a time, there was a little bird named Billy. Billy was very hungry. He lived in a big tree near a big tree.
+One day, a big bird came to the tree. [...] Billy and the big bird became good friends. They flew high and low, and
+the big bird was happy.
 ```
 
 ---

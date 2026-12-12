@@ -6,7 +6,7 @@
   <img alt="Apple Silicon" src="https://img.shields.io/badge/Apple%20Silicon-M5%20·%2016GB-0d1117?style=for-the-badge&logo=apple&logoColor=white">
   <img alt="PyTorch" src="https://img.shields.io/badge/PyTorch-MPS-ee4c2c?style=for-the-badge&logo=pytorch&logoColor=white">
   <img alt="Dataset" src="https://img.shields.io/badge/data-TinyStories-a78bfa?style=for-the-badge">
-  <img alt="Status" src="https://img.shields.io/badge/status-checkpoint%206-fbbf24?style=for-the-badge">
+  <img alt="Status" src="https://img.shields.io/badge/status-checkpoint%207-fbbf24?style=for-the-badge">
 </p>
 
 A small GPT, built from scratch on a MacBook Air (M5, 16 GB). The goal isn't one big model: it's to **change one thing at a time, measure what it does, and write down what I learn.**
@@ -65,7 +65,7 @@ Each run saves `settings.json`, `log.csv`, `final.json` and `samples.txt` in `ex
 | 3 | Data pipeline: loading is 1.5% of a step; short context wins | ✅ done |
 | 4 | Baseline model, PyTorch vs MLX (same results, MLX 1.7× faster) | ✅ done |
 | 5 | Training: learning rate, schedules, optimizers (Muon; 0.800 → 0.721) | ✅ done |
-| 6 | **Architecture changes**, one at a time: RoPE, RMSNorm, SwiGLU, GQA… | |
+| 6 | Architecture: GPT-2 → Llama style (0.721 → 0.701, 28% fewer parameters) | ✅ done |
 | 7 | Scaling: 1M → 30M parameters | |
 | 8 | Fast generation: KV cache, quantization | |
 | 9 | Evaluation: beyond the loss | |
