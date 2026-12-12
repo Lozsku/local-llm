@@ -86,3 +86,8 @@ What I learned:
 **Fix: evaluation now uses the same batches every time** (`eval_ix` in `train.py`, picked once with a fixed seed).
 Check: with learning rate 0 the model never changes, so its score shouldn't either. New version: val 4.5775 at
 steps 0, 10 and 20, identical. Old version: 4.5778, 4.5777, 4.5778. Next: re-measure the noise floor with this fix.
+
+**Re-measuring the noise floor with fixed evaluation** (`ts-fixed-eval`, seeds 1337 / 2 / 3; code `5ea17e4`).
+The old spread of 0.017 had two causes: different training (seed changes the starting weights and batch order) and
+different grading text. Only the first is left. Prediction: the spread drops from 0.017 to about 0.005, because
+50 random batches is only 0.9% of the validation text, so grading was probably the bigger cause.
