@@ -6,7 +6,7 @@
   <img alt="Apple Silicon" src="https://img.shields.io/badge/Apple%20Silicon-M5%20·%2016GB-0d1117?style=for-the-badge&logo=apple&logoColor=white">
   <img alt="PyTorch" src="https://img.shields.io/badge/PyTorch-MPS-ee4c2c?style=for-the-badge&logo=pytorch&logoColor=white">
   <img alt="Dataset" src="https://img.shields.io/badge/data-TinyStories-a78bfa?style=for-the-badge">
-  <img alt="Status" src="https://img.shields.io/badge/status-checkpoint%202-fbbf24?style=for-the-badge">
+  <img alt="Status" src="https://img.shields.io/badge/status-checkpoint%203-fbbf24?style=for-the-badge">
 </p>
 
 A small GPT, built from scratch on a MacBook Air (M5, 16 GB). The goal isn't one big model: it's to **change one thing at a time, measure what it does, and write down what I learn.**
@@ -26,20 +26,29 @@ uv run train.py --seed=2 --out_dir=experiments/seed2
 uv run train.py config/tinystories.py
 ```
 
+TinyStories with our BPE tokenizer (checkpoint 2):
+
+```bash
+uv run data/tinystories/prepare.py             # download and clean TinyStories (characters)
+uv run data/tinystories/prepare_bpe.py 4096    # tokenize it with our BPE, vocabulary 4096
+uv run train.py config/tinystories.py
+```
+
 ## The code
 
 | File | What it does |
 |---|---|
 | [`data/<name>/prepare.py`](data) | Downloads a dataset and turns each character into a number |
+| [`bpe.py`](bpe.py) | Our BPE tokenizer, written from scratch (and a race against tiktoken and Hugging Face) |
 | [`model.py`](model.py) | The GPT: embeddings, attention, MLP, transformer blocks |
 | [`train.py`](train.py) | Settings at the top, then the training loop |
 | [`sample.py`](sample.py) | Generates text from a trained model |
-| [`plot.py`](plot.py) | Draws train and val loss for one or more runs |
+| [`plot.py`](plot.py) | Draws train and val loss (or bits per byte) for one or more runs |
 | [`config/`](config) | Small files that change a few settings for one experiment |
 | [`JOURNAL.md`](JOURNAL.md) | What I tried, what happened, what I learned |
 | [`docs/documentary.md`](docs/documentary.md) | The story so far, with charts and samples, for a documentary video |
 
-Each run saves `settings.json`, `log.csv` and `samples.txt` in `experiments/<name>/`.
+Each run saves `settings.json`, `log.csv`, `final.json` and `samples.txt` in `experiments/<name>/`.
 
 ## The plan
 
@@ -51,7 +60,7 @@ Each run saves `settings.json`, `log.csv` and `samples.txt` in `experiments/<nam
 |---|---|---|
 | 0 | Setup: train a tiny model end to end, measure noise and heat | ✅ done |
 | 1 | Data: TinyStories, cleaning, how much data is enough | ✅ done |
-| 2 | Tokenization: characters vs BPE, vocabulary size | in progress |
+| 2 | Tokenization: our own BPE, vocabulary size (1.26 → 0.80 bits per byte) | ✅ done |
 | 3 | Data pipeline: context length, packing | |
 | 4 | Baseline model, PyTorch vs MLX | |
 | 5 | Training: learning rate, schedules, optimizers | |

@@ -19,7 +19,9 @@ Each chapter has: **the hook** (the question that opens it), **what happened**, 
 | 2026-12-12 | Checkpoint 1: TinyStories explored, cleaned, 7 experiments | `d5cc918` |
 | 2026-12-12 | Fix: evaluate every run on the same text | `5ea17e4` |
 | 2026-12-12 | Noise floor re-measured: 0.017 → 0.003; old results re-graded | `9cb9933` |
-| 2026-12-12 | Our own BPE tokenizer: the 35-character token | (this commit) |
+| 2026-12-12 | Our own BPE tokenizer: the 35-character token | `76f367d` |
+| 2026-12-12 | Split into words first; our 50 lines match Hugging Face's tokenizer | `a538115` |
+| 2026-12-12 | Vocabulary size: 1.26 → 0.80 bits per byte, bigger keeps winning | (this commit) |
 
 ---
 
@@ -126,7 +128,7 @@ and happy that it was so big and had been side better.
 
 ---
 
-## Chapter 2: Teaching it words (in progress)
+## Chapter 2: Teaching it words
 
 **The hook.** The model reads one character at a time. Could it read in bigger pieces, the way we read words?
 
@@ -143,8 +145,45 @@ Once upon a tim | e,  | there was a  | little  | g | ir | l  | named  | Lil | y 
 ```
 "time" gets cut in half. This is why real tokenizers (GPT-2) split text into words first.
 
-**Numbers for the screen.** 50 lines of code · 17 seconds to learn · 256 merges · 2.43 characters per token ·
-one token = 35 characters.
+**The fix (2.2).** Split the text into words before merging, like GPT-2. Now: `Once |  upon |  a |  time | , |  there`.
+Then the homemade tokenizer was raced against the professionals: Hugging Face's (written in Rust) and OpenAI's
+tiktoken. Ours produced **the same splits as Hugging Face**, and 415,708 vs 415,695 tokens on a megabyte of text.
+
+**The speed twist.** Our Python encoder beat Hugging Face's Rust one (16 vs 5 MB/s). Not because Python is fast:
+TinyStories uses only 4,632 different words per megabyte, so after the first few stories every word is already in a
+lookup table. The data's simplicity made the slow language fast.
+
+**The big experiment (2.4).** The same tiny model, the same 5,000 steps, only the tokenizer changes: characters, then
+vocabularies of 512 up to 8,192 tokens. To compare them fairly a new ruler was needed: **bits per byte**, the cost of
+the text itself, graded on the whole validation set. (Loss per token is useless here: it went *up* as the models got
+*better*, because each token carries more text.)
+
+**The surprise.** Bigger kept winning: 1.26 → 0.80 bits per byte, 37% better, just from the tokenizer. The prediction
+was that 2,048 would be the sweet spot. Wrong. Even when 72% of the model is vocabulary, it still wins.
+
+**The detective moment.** Was it only because bigger tokens let the model read 4× more text? A control: the character
+model trained 4× longer, reading exactly the same text. It reached 1.08, still far behind 0.80, and took 2.5× longer.
+The real gift of BPE: the same 128-token window holds 4× more of the story.
+
+**Numbers for the screen.** 50 lines of code · our tokenizer = Hugging Face's within 13 tokens in 415,000 ·
+1.26 → 0.80 bits per byte · loss per token went up while the model got better · 4× the training on characters
+still loses.
+
+**Visuals.**
+- [`media/cp2-vocab-size.png`](media/cp2-vocab-size.png): six lines, one per tokenizer, stacked in order of vocabulary size
+- [`../assets/tokenization.png`](../assets/tokenization.png): one sentence as characters, subwords and words
+
+**Same prompt, same 5,000 steps, characters:**
+```
+Once upon a time, there was a little boy named Tim. Tim lived in a small cat named Max. Tim loved to play in the
+water. Tom wanted to see the ball into a small house with him.
+```
+
+**BPE, 8,192 tokens:**
+```
+Once upon a time, there was a little bunny. The bunny loved to fly and play all day. One day, the bunny saw a big,
+red ball. The bunny wanted to play with the ball, so he tried and tried again.
+```
 
 **Visual idea.** Animate the merges: letters sliding together into `th`, `the `, `there was a `, as a Manim scene.
 

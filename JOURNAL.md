@@ -195,10 +195,10 @@ one model and four for another. Bits per byte can: `bpb = loss / ln(2) / bytes p
 
 | vocab | chars per token (val) | parameters | share in vocabulary layers |
 |---|---|---|---|
-| 94 (characters) | 1.00 | 0.82M | 3% |
-| 512 | 2.41 | 0.92M | 14% |
-| 1024 | 3.17 | 1.06M | 25% |
-| 2048 | 3.66 | 1.32M | 40% |
+| 94 (characters) | 1.00 | 0.83M | 3% |
+| 512 | 2.41 | 0.94M | 14% |
+| 1024 | 3.17 | 1.07M | 24% |
+| 2048 | 3.66 | 1.33M | 39% |
 | 4096 | 3.95 | 1.86M | 56% |
 | 8192 | 4.07 | 2.91M | 72% |
 
@@ -214,5 +214,47 @@ covers more text, and the 128-token window covers more context (128 → ~500 cha
 - Tokens per second fall as the vocabulary grows (the output layer gets bigger): 8192 about 30% slower than characters.
 - A second seed (characters and 4096) moves the final-exam bpb by less than 0.005.
 
+Results (final exam = bpb on the whole val set; lower is better):
+
+| vocab | final exam bpb | val loss per token | tokens/s | minutes |
+|---|---|---|---|---|
+| characters | **1.258** (seed 2: 1.260) | 0.874 | 150k | 2.4 |
+| 512 | 1.023 | 1.712 | 140k | 2.5 |
+| 1024 | 0.935 | 2.054 | 128k | 2.8 |
+| 2048 | 0.878 | 2.226 | 116k | 3.1 |
+| 4096 | 0.822 (seed 2: 0.825) | 2.230 | 98k | 3.6 |
+| 8192 | **0.797** | 2.252 | 78k | 4.6 |
+
+![bpb by vocabulary size](docs/media/cp2-vocab-size.png)
+
+- The character run reproduced checkpoint 1 exactly (val loss 0.8744), so the new code didn't change training.
+- Seed noise on the final exam: 0.002 (characters) and 0.003 (4096). Every gap in the table is far bigger.
+- **Bigger vocabulary won every time, up to 8192**: 1.258 → 0.797 bpb, 37% fewer bits for the same text. I predicted
+  2048 would be best and 8192 worse; wrong. Even with 72% of its parameters in the vocabulary layers, 8192 still won.
+  The gains shrink though: 512 → 1024 saves 0.088, 4096 → 8192 only 0.025.
+- Loss per token goes *up* with vocab size (0.87 → 2.25) while bpb goes down: each token carries more text, so it is
+  harder to guess, but there are far fewer of them. This is why loss can't compare tokenizers.
+- Tokens/s fell 48% at 8192 (predicted 30%): the output layer is 128 × 8192 per token, more work than all 4 blocks.
+  But each token is 4 characters, so 8192 still reads 2.1× more *characters* per second than the character model.
+- Samples: the 8192 model writes a coherent bunny story; the character model loses track within a sentence
+  ("Tim lived in a small cat named Max").
+
+But two things change with the vocabulary: the model reads more text in the same steps (up to 4×) and it has more
+parameters (0.83M → 2.91M). Is it just more text?
+
 Control run, added after seeing the results (prediction before running it): the character model trained 4× longer
 (20,000 steps, reading 82M characters, the same as the 8192 run) closes most of the gap but not all: about 1.0 bpb.
+
+Result: **1.079 bpb** after 11.6 minutes (predicted about 1.0). Reading the same text closes only 39% of the gap
+(1.258 → 1.079, vs 0.797 for BPE 8192, which took 4.6 minutes). So more text is part of the story, not most of it.
+What's left: the 128-token window is 128 characters for the character model but about 520 for BPE 8192, so it sees
+4× more of the story; and the vocabulary layers give it 2M extra parameters. Untangling those two is a job for
+checkpoint 3 (context length) and checkpoint 7 (scaling).
+
+Lessons:
+- Measure the tokenizer in bits per byte, on the same text, or the comparison is meaningless (loss per token went
+  *up* while the model got better).
+- For this model, a bigger vocabulary is almost free quality: the model reads more text per step and sees more
+  context per window. The cost is speed per token and the size of the vocabulary layers.
+- **Decision:** from now on, the default dataset is `ts-bpe4096`. 8192 is 0.025 better but 27% slower per token, and
+  already 72% vocabulary. 4096 keeps the model mostly "model". (Revisit at checkpoint 7, where models get bigger.)

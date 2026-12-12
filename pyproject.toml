@@ -10,4 +10,5 @@ dependencies = [
     "tiktoken>=0.14.0",
     "tokenizers>=0.23.3",
     "regex>=2026.12.10",
+    "mlx>=0.32.5",
 ]
