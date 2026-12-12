@@ -184,3 +184,32 @@ tiktoken gpt2       Once |  upon |  a |  time | , |  there |  was |  a |  little
 
 Lesson: the algorithm is simple, and how fast it runs depends more on the data (how repetitive it is) than on the
 language it is written in.
+
+**2.3 Bits per byte** (commit above). Loss per token can't be compared across tokenizers: a token is one character for
+one model and four for another. Bits per byte can: `bpb = loss / ln(2) / bytes per token`. New:
+- `data/tinystories/prepare_bpe.py 4096` tokenizes the cleaned text with our BPE (GPT-2 split; merges learned on 10M
+  characters; 100M characters of train and all of val encoded) into `data/ts-bpe4096/`. Each size takes under a minute.
+- `train.py` reads either tokenizer, logs `val_bpb`, and at the end takes a **final exam**: bpb over the *whole* val
+  set (22M characters), saved to `final.json`. Every tokenizer is graded on exactly the same text, which the fixed
+  eval windows can't do across datasets (their windows cover different text).
+
+| vocab | chars per token (val) | parameters | share in vocabulary layers |
+|---|---|---|---|
+| 94 (characters) | 1.00 | 0.82M | 3% |
+| 512 | 2.41 | 0.92M | 14% |
+| 1024 | 3.17 | 1.06M | 25% |
+| 2048 | 3.66 | 1.32M | 40% |
+| 4096 | 3.95 | 1.86M | 56% |
+| 8192 | 4.07 | 2.91M | 72% |
+
+Compression flattens out: going 4096 → 8192 only adds 3% characters per token, but doubles the vocabulary layers.
+
+**2.4 Vocabulary size** (predictions, before running). The same model and the same 5000 steps × 32 × 128 tokens,
+`config/tinystories.py --dataset=ts-bpe<V>`. Only the tokenizer changes. Note: with bigger tokens, each step also
+covers more text, and the 128-token window covers more context (128 → ~500 characters). That is the point of BPE.
+- The character run reproduces checkpoint 1: val loss 0.874, which is 1.26 bpb.
+- Every BPE size beats characters, because the model reads 2.4-4× more text in the same steps.
+- The best is 2048, about 1.10 bpb. 8192 is a bit worse than 4096: thousands of rare tokens, each seen too few times
+  for a tiny model to learn.
+- Tokens per second fall as the vocabulary grows (the output layer gets bigger): 8192 about 30% slower than characters.
+- A second seed (characters and 4096) moves the final-exam bpb by less than 0.005.
