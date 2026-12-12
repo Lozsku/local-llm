@@ -271,3 +271,27 @@ Predictions, before running:
 - `get_batch` takes under 5% of the time. The GPU work dominates.
 - Since the training loop never waits for the GPU (no `.item()` until evaluation), the CPU runs ahead, and the waiting
   shows up somewhere unexpected in the profile.
+
+Results:
+- The profile *looked* like loading was the problem: `get_batch` 16.6 s, almost all of it inside `.to(device)`. But
+  that is where the CPU **waits for the GPU**: PyTorch queues GPU work without waiting, and the copy of the next batch
+  has to wait until the GPU catches up. (`.item()`, 11.6 s, is the same waiting during evaluation.) Prediction 2 right.
+- Timed directly: building a batch takes **0.16 ms**, copying it to the GPU **0.38 ms**. A training step takes about
+  **36 ms**. Loading is **1.5%** of the time. Prediction 1 right.
+- A vectorized `get_batch` (one numpy fancy-index instead of a Python loop over 32 windows) is 15× faster: 0.011 ms.
+  It would save 0.4% of the step, so **the code stays as it is**. Same for PyTorch's `DataLoader` with worker
+  processes: it can save at most the 1.5% that loading costs.
+
+Lesson: a profiler shows where the CPU *waits*, not what is slow. With a GPU, time measured in Python lands at the
+next point that has to wait for the GPU. Time the suspect alone before fixing it.
+
+**3.2 Context length.** How many tokens the model sees at once: 128 vs 256 vs 512 vs 1024. Tokens per step stay the
+same (4,096), so the batch shrinks as the window grows: 32×128, 16×256, 8×512, 4×1024. A TinyStories story is about
+900 characters, about 230 tokens.
+
+Predictions, before running:
+- 256 is clearly better than 128 (about 0.80 vs 0.822 bpb): the whole story fits, so the model sees who "Tim" is when
+  he comes back. 512 and 1024 add little: the extra window holds the previous story, which doesn't help.
+- 1024 may even be a little worse: a batch of only 4 windows gives noisier gradients.
+- Speed: attention costs grow with the window, so 1024 is about 30% slower per token than 128.
+- Memory grows with the window (attention scores are window × window per sequence).
