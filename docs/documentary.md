@@ -21,7 +21,8 @@ Each chapter has: **the hook** (the question that opens it), **what happened**, 
 | 2026-12-12 | Noise floor re-measured: 0.017 → 0.003; old results re-graded | `9cb9933` |
 | 2026-12-12 | Our own BPE tokenizer: the 35-character token | `76f367d` |
 | 2026-12-12 | Split into words first; our 50 lines match Hugging Face's tokenizer | `a538115` |
-| 2026-12-12 | Vocabulary size: 1.26 → 0.80 bits per byte, bigger keeps winning | (this commit) |
+| 2026-12-12 | Vocabulary size: 1.26 → 0.80 bits per byte, bigger keeps winning | `cfe6b16` |
+| 2026-12-12 | Checkpoint 3: the profiler's false alarm; longer context loses | (this commit) |
 
 ---
 
@@ -186,6 +187,33 @@ red ball. The bunny wanted to play with the ball, so he tried and tried again.
 ```
 
 **Visual idea.** Animate the merges: letters sliding together into `th`, `the `, `there was a `, as a Manim scene.
+
+---
+
+## Chapter 3: Feeding the machine
+
+**The hook.** The GPU can only learn as fast as it gets data. Is anything slowing it down? And how much of a story
+should the model see at once?
+
+**The false alarm.** Python's profiler pointed straight at the data loader: 16.6 seconds inside `get_batch`. Case
+closed? No. Almost all of it was one line, the copy to the GPU, and that's simply where the CPU *waits* for the GPU
+to finish its queue. Timed on its own, loading a batch takes 0.5 ms of a 36 ms step: 1.5%. A 15× faster loader was
+written, measured, and thrown away, because it would save 0.4%.
+
+**The surprise.** Giving the model more context made it *worse*. With the same number of tokens per step, windows of
+128, 256, 512 and 1,024 tokens: every step up lost, and 1,024 was 55% slower and used 3× the memory.
+
+**The detective moment.** Was long context bad, or was something else hiding behind it? Keeping tokens per step
+fixed meant 32 windows became 4. A control run with short windows *and* only 8 of them did far worse (0.96). The
+culprit was the batch: four stories per update isn't enough variety. Context wasn't harmful; it just wasn't worth
+what it cost.
+
+**Numbers for the screen.** profiler blamed loading: 16.6 s · really: 1.5% · context 128 → 1,024: 0.82 → 0.89 bits per
+byte · 55% slower · 3× memory.
+
+**Visuals.**
+- [`media/cp3-context-length.png`](media/cp3-context-length.png): four lines, the longest window on top (worst)
+- Idea: a split screen of a profiler table with the "guilty" line highlighted, then the stopwatch on the real cost
 
 ---
 
