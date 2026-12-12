@@ -213,3 +213,6 @@ covers more text, and the 128-token window covers more context (128 → ~500 cha
   for a tiny model to learn.
 - Tokens per second fall as the vocabulary grows (the output layer gets bigger): 8192 about 30% slower than characters.
 - A second seed (characters and 4096) moves the final-exam bpb by less than 0.005.
+
+Control run, added after seeing the results (prediction before running it): the character model trained 4× longer
+(20,000 steps, reading 82M characters, the same as the 8192 run) closes most of the gap but not all: about 1.0 bpb.
