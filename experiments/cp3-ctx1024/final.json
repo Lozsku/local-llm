@@ -1,0 +1,7 @@
+{
+  "val_bpb_full": 0.8945,
+  "params": 1972992,
+  "vocab_params": 1048576,
+  "minutes": 8.51,
+  "gpu_memory_mb": 3329
+}

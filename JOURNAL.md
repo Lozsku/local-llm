@@ -287,7 +287,7 @@ next point that has to wait for the GPU. Time the suspect alone before fixing it
 
 **3.2 Context length.** How many tokens the model sees at once: 128 vs 256 vs 512 vs 1024. Tokens per step stay the
 same (4,096), so the batch shrinks as the window grows: 32×128, 16×256, 8×512, 4×1024. A TinyStories story is about
-900 characters, about 230 tokens.
+820 characters, about 210 tokens. (Corrected after the run: I first wrote 900 and 230.)
 
 Predictions, before running:
 - 256 is clearly better than 128 (about 0.80 vs 0.822 bpb): the whole story fits, so the model sees who "Tim" is when
@@ -296,6 +296,42 @@ Predictions, before running:
 - Speed: attention costs grow with the window, so 1024 is about 30% slower per token than 128.
 - Memory grows with the window (attention scores are window × window per sequence).
 
+Results:
+
+| context × batch | final exam bpb | tokens/s | minutes | GPU memory |
+|---|---|---|---|---|
+| 128 × 32 | **0.822** | 92k | 3.5 | 1.2 GB |
+| 256 × 16 | 0.830 | 78k | 4.6 | 2.2 GB |
+| 512 × 8 | 0.854 | 60k | 5.9 | 2.2 GB |
+| 1024 × 4 | 0.895 | 41k | 8.5 | 3.3 GB |
+
+![bpb by context length](docs/media/cp3-context-length.png)
+
+- **Longer context was worse, every time.** I predicted 256 would win; it lost by 0.008, twice the noise floor.
+- 128 reproduced checkpoint 2 to four digits (0.8218): same code, same seed, same result.
+- Speed fell much more than predicted: 1024 is 55% slower per token (predicted 30%). For a model this narrow
+  (128 channels), comparing every token with 1,024 others is a big share of the work.
+- Memory grew 1.2 → 3.3 GB (`driver_allocated_memory` grows in steps, so 256 and 512 read the same).
+
 Control run, added after seeing the results (prediction before running it): context 128 with batch 8, the same
 8 windows per step as the 512 run but 4× fewer tokens. If the small batch is what hurt, this run is worse than
 512 (above 0.854 bpb): with the same number of windows, longer context then helps.
+
+Result: **0.962 bpb**, far worse than 512 × 8 (0.854). With the same number of windows, the longer window wins
+easily (it also reads 4× more tokens, so this shows context isn't harmful, not exactly how much it helps).
+So the loss came from the batch: 4 windows per step means each update learns from only 4 stories, and every update
+leans towards them. 32 short windows give a smoother, more representative update.
+
+Lessons:
+- With a fixed budget of tokens per step, the window length and the number of windows trade against each other.
+  For a 1.9M-parameter model on 210-token stories, many short windows beat a few long ones.
+- Context the model can't use is pure cost: 55% slower, 3× the memory.
+- **Decision:** keep 128 × 32. Revisit when the model is bigger (checkpoint 7) and when attention changes
+  (checkpoint 6, RoPE).
+
+**3.3 Packing and story boundaries.** Our `.bin` files already *pack* the stories end to end with
+`<|endoftext|>` between them, and windows start anywhere, so most windows cross a story boundary. Does the model learn
+where stories end? Every sample so far says yes: e.g. the BPE 512 sample ends a story with `The end.`, writes
+`<|endoftext|>` and starts a new one with `Once upon a time`. The alternative, windows that each start at a story's
+beginning, needs a list of story starts; with 128-token windows the model would never see the ending of a 210-token
+story. Not run; the samples answer the plan's question.
