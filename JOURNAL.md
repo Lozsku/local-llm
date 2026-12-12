@@ -580,3 +580,45 @@ Predictions, written before any 5,000-step run (baseline 0.7206 / 0.7217):
 
 Overall guess: no single change beats −0.015. The architecture matters less than the training recipe did, at this
 size and 20M tokens.
+
+Results (final exam on the whole val set; baseline rerun **0.7204**, the refactor changed nothing; noise ≈ 0.001):
+
+| Run | bpb | Δ | Params | Prediction right? |
+|---|---|---|---|---|
+| `cp6-rope` | **0.7116** | **−0.009** | 1.84M | Yes (−0.010) |
+| `cp6-qknorm` | **0.7119** | **−0.009** | 1.86M | **No**: predicted no effect |
+| `cp6-swiglu` | **0.7129** | **−0.008** | 1.86M | Yes (−0.008) |
+| `cp6-rmsnorm` | 0.7189 | −0.0015 | 1.86M | Roughly: a hair better, needs a second seed |
+| `cp6-nobias` | 0.7199 | −0.0005 | 1.85M | Yes: within noise |
+| `cp6-heads8` | 0.7200 | −0.0004 | 1.86M | No (−0.003): within noise |
+| `cp6-alibi` | 0.7208 | +0.0004 | 1.84M | No (−0.005): no gain at all |
+| `cp6-gqa2` | 0.7214 | +0.001 | 1.79M | Yes (+0.003): nearly free |
+| `cp6-wide` (2 × 180) | 0.7222 | +0.002 | 2.28M | No (+0.020): almost as good with half the depth |
+| `cp6-tied` | 0.7233 | +0.003 | **1.33M** | Sign wrong (−0.005), but nearly free: 28% fewer parameters |
+| `cp6-heads2` | 0.7255 | +0.005 | 1.86M | Yes (+0.005) |
+| `cp6-deep` (8 × 92) | 0.7275 | +0.007 | 1.59M | No (−0.005): worse, and 2× slower |
+| `cp6-mqa` | 0.7277 | +0.007 | 1.76M | Yes (+0.010) |
+| `cp6-nopos` | 0.7372 | +0.017 | 1.84M | Yes (+0.015) |
+| `cp6-postnorm` | **0.7653** | **+0.045** | 1.86M | Direction yes, size no (+0.010): by far the biggest effect |
+
+Speed: the runs went back to back for 50 minutes, so the fanless Mac got hot and tokens/s fell from ~180k to
+~120k over the queue (checkpoint 0's lesson). The speed column is not comparable across runs, so it is left out;
+quality is compared at equal steps as always. Two speed facts survive the heat: 8 × 92 took 4.0 minutes (twice the
+layers run one after another) and 8 heads of 16 used 15% more memory.
+
+What I learned:
+- **Three changes each win about 0.008-0.009: RoPE, QK-norm and SwiGLU.** The same size as the whole training
+  recipe's smaller wins, and much smaller than its big ones (Muon −0.052): the architecture matters less than
+  training did, as predicted.
+- **QK-norm was the surprise.** I expected it to matter only for stability at high learning rates, and nothing was
+  unstable here. But the recipe *is* a high learning rate (6e-3, Muon 0.02), so keeping the attention scores in a
+  fixed range may let attention learn faster, not just more safely.
+- **Position matters, and how you give it matters.** No position at all: +0.017 (the causal mask alone isn't
+  enough). Learned table and ALiBi: equal. RoPE: −0.009. At 128 tokens, ALiBi's "nearby is more important" bias
+  gives nothing a learned table can't.
+- **Post-norm is the biggest effect in the checkpoint: +0.045.** At 4 layers. The modern "norm first" choice is not
+  a detail.
+- **Shape barely matters at this size:** 2 × 180 and 4 × 128 are within 0.002. 8 × 92 lost, but it also has a 25%
+  smaller embedding table, so it isn't a clean test.
+- **Tied embeddings cost only 0.003 for 28% fewer parameters**, and GQA-2 costs 0.001 for half the key/value cache.
+  Both are worth it when size or generation memory matters (checkpoint 8).
