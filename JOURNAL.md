@@ -116,7 +116,7 @@ What I learned:
 
 ## Checkpoint 2: Tokenization (2026-12-12)
 
-**2.1 Our own BPE** (`bpe.py`, commit after `Checkpoint 2.1` message). Learn 256 merges (vocab 512) on 1 MB of cleaned TinyStories.
+**2.1 Our own BPE** (`bpe.py`, commit `76f367d`). Learn 256 merges (vocab 512) on 1 MB of cleaned TinyStories.
 
 Predictions, before running:
 - The first merges are the most common letter pairs in English with a space: things like `e `, ` t`, `th`, `he`, `d `.
@@ -125,3 +125,15 @@ Predictions, before running:
 - Compression about 2.2 characters per token: each token covers about two characters, so the model sees twice
   as much text in the same 128-token window.
 - Pure Python is slow: training takes a few minutes.
+
+Results: 17 seconds to learn 256 merges; **2.43 characters per token**; decode(encode(text)) gives back the exact text.
+- First merges: `e ` `d ` `th` ` a` `. ` `t ` `y ` `s ` `nd ` `to` `er` `ed ` `the ` `, ` ... ` and `. As predicted, except the
+  space sticks to the *end* of words (`the `), not the start.
+- **Surprise: the longest tokens are whole phrases**, not words. The longest is `.\n<|endoftext|>\nOnce upon a time, `:
+  35 characters in one token. Others: `there was a `, `One day, `, `wanted to `, `said, "`. TinyStories is so
+  repetitive that whole openings become single tokens.
+- **A flaw:** "Once upon a time, there was a little girl named Lily." becomes
+  `Once upon a tim | e,  | there was a  | little  | g | ir | l  | named  | Lil | y | .`
+  Merges cross word boundaries, so "time" is cut into `tim` + `e, `. GPT-2 avoids this by splitting text into words,
+  numbers, spaces and punctuation first, and only merging inside those pieces.
+- Two predictions wrong: tokens grew into phrases, and training took 17 seconds, not minutes.

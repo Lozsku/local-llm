@@ -18,7 +18,8 @@ Each chapter has: **the hook** (the question that opens it), **what happened**, 
 | 2026-12-12 | Rewrite: 900 lines in 8 files → 300 lines in 4 files, "Karpathy style" | `c068403` |
 | 2026-12-12 | Checkpoint 1: TinyStories explored, cleaned, 7 experiments | `d5cc918` |
 | 2026-12-12 | Fix: evaluate every run on the same text | `5ea17e4` |
-| 2026-12-12 | Noise floor re-measured: 0.017 → 0.003; old results re-graded | (this commit) |
+| 2026-12-12 | Noise floor re-measured: 0.017 → 0.003; old results re-graded | `9cb9933` |
+| 2026-12-12 | Our own BPE tokenizer: the 35-character token | (this commit) |
 
 ---
 
@@ -122,6 +123,30 @@ loved to run and have something that they had been when they dreamed to join the
 and happy that it was so big and had been side better.
 <|endoftext|>
 ```
+
+---
+
+## Chapter 2: Teaching it words (in progress)
+
+**The hook.** The model reads one character at a time. Could it read in bigger pieces, the way we read words?
+
+**What happened (2.1).** A BPE tokenizer written from scratch in about 50 lines. It starts with single bytes and keeps
+gluing together the most common neighbouring pair: `e` + ` ` → `e `, `t` + `h` → `th`, then `the `, ` and `...
+
+**The surprise.** On TinyStories it doesn't stop at words. After only 256 merges its longest token is a whole phrase,
+35 characters long: `.\n<|endoftext|>\nOnce upon a time, `. The stories are so alike that "end of one story,
+start of the next" becomes a single token.
+
+**The flaw.** It glues across word boundaries:
+```
+Once upon a tim | e,  | there was a  | little  | g | ir | l  | named  | Lil | y | .
+```
+"time" gets cut in half. This is why real tokenizers (GPT-2) split text into words first.
+
+**Numbers for the screen.** 50 lines of code · 17 seconds to learn · 256 merges · 2.43 characters per token ·
+one token = 35 characters.
+
+**Visual idea.** Animate the merges: letters sliding together into `th`, `the `, `there was a `, as a Manim scene.
 
 ---
 
