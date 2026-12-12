@@ -137,3 +137,17 @@ Results: 17 seconds to learn 256 merges; **2.43 characters per token**; decode(e
   Merges cross word boundaries, so "time" is cut into `tim` + `e, `. GPT-2 avoids this by splitting text into words,
   numbers, spaces and punctuation first, and only merging inside those pieces.
 - Two predictions wrong: tokens grew into phrases, and training took 17 seconds, not minutes.
+
+**2.2 Split into words first, and compare with production tokenizers** (`bpe.py`). New: an optional split pattern
+(GPT-2's regex) that cuts text into words, numbers, spaces and punctuation before merging. Training now counts each
+distinct chunk once, weighted by how often it appears. New dependencies: `regex` (for the GPT-2 pattern), `tiktoken`
+(OpenAI's GPT-2 tokenizer, already trained) and `tokenizers` (Hugging Face, written in Rust). All four: vocab 512
+trained on the same 1 MB, encoding 1 MB of val text.
+
+Predictions, before running:
+- With the split, "time" stays whole (` time`), and phrase tokens like `there was a ` disappear.
+- The split *lowers* compression on this data: phrases can't be tokens any more. About 2.43 → 2.2 characters per token.
+- Ours with split trains much faster than without (each distinct word is counted once, not every occurrence): seconds.
+- HF tokenizers trains and encodes 50-100× faster than ours, with about the same compression as ours with the split
+  (same algorithm, same split).
+- tiktoken has 50,257 tokens learned on web text, so almost every common word is one token: about 4 characters per token.
