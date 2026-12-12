@@ -39,6 +39,9 @@ grad_clip = 1.0
 eval_interval = 250
 eval_iters = 50
 start = '\n'          # generated samples begin with this text
+dtype = 'float32'      # or 'bfloat16': mixed precision, the big matrix multiplies in 16 bits (autocast)
+compile = False        # torch.compile the model into fused GPU kernels
+final_exam = True      # bits per byte on the whole val set at the end
 # -----------------------------------------------------------------------------
 setting_names = [k for k, v in globals().items() if isinstance(v, (int, float, str)) and not k.startswith('_')]
 # override the settings: a config file runs as Python, --key=value changes one setting
@@ -138,6 +141,7 @@ def get_lr(it):
 config = GPTConfig(vocab_size=vocab_size, block_size=block_size, n_layer=n_layer,
                    n_head=n_head, n_embd=n_embd, dropout=dropout)
 model = GPT(config).to(device)
+train_model = torch.compile(model) if compile else model
 optimizer = torch.optim.AdamW(model.parameters(), lr=learning_rate, weight_decay=weight_decay)
 n_params = sum(p.numel() for p in model.parameters())
 n_vocab_params = 2 * vocab_size * n_embd  # token embedding + output layer, the parts that grow with the vocabulary
@@ -157,7 +161,8 @@ for it in range(1, max_iters + 1):
         group['lr'] = get_lr(it - 1)
 
     x, y = get_batch('train')
-    logits, loss = model(x, y)
+    with torch.autocast(device, dtype=torch.bfloat16, enabled=dtype == 'bfloat16'):
+        logits, loss = train_model(x, y)
     optimizer.zero_grad()
     loss.backward()
     torch.nn.utils.clip_grad_norm_(model.parameters(), grad_clip)  # stop rare huge updates
@@ -178,11 +183,12 @@ for it in range(1, max_iters + 1):
 
 minutes = (time.time() - t0) / 60
 print(f"done in {minutes:.1f} minutes")
-bpb = full_val_bpb()
-print(f"whole val set: {bpb:.4f} bits per byte")
-json.dump({'val_bpb_full': round(bpb, 4), 'params': n_params, 'vocab_params': n_vocab_params,
-           'minutes': round(minutes, 2), 'gpu_memory_mb': round(torch.mps.driver_allocated_memory() / 1e6)},
-          open(os.path.join(out_dir, 'final.json'), 'w'), indent=2)
+final = {'params': n_params, 'vocab_params': n_vocab_params, 'minutes': round(minutes, 2),
+         'gpu_memory_mb': round(torch.mps.driver_allocated_memory() / 1e6)}
+if final_exam:
+    final['val_bpb_full'] = round(full_val_bpb(), 4)
+    print(f"whole val set: {final['val_bpb_full']:.4f} bits per byte")
+json.dump(final, open(os.path.join(out_dir, 'final.json'), 'w'), indent=2)
 
 # save the settings, a sample of generated text and the model
 json.dump(settings, open(os.path.join(out_dir, 'settings.json'), 'w'), indent=2)
