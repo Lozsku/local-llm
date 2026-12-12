@@ -622,3 +622,13 @@ What I learned:
   smaller embedding table, so it isn't a clean test.
 - **Tied embeddings cost only 0.003 for 28% fewer parameters**, and GQA-2 costs 0.001 for half the key/value cache.
   Both are worth it when size or generation memory matters (checkpoint 8).
+
+**6.2 Second seeds and the combined "v2" model.** The three winners plus RMSNorm get a second seed (seed 2; the
+baseline's seed-2 run is checkpoint 5's 0.7217). Then the Llama-style combination: RoPE + RMSNorm + SwiGLU + no
+biases + QK-norm, two seeds, and the same with tied embeddings.
+
+Predictions, before running:
+- Second seeds: RoPE, QK-norm and SwiGLU stay at −0.007 to −0.010; RMSNorm lands within noise of the baseline.
+- `cp6-v2` (Llama style): the gains overlap a bit (RoPE and QK-norm both change attention), so about −0.018:
+  **0.702**, not 0.720 − 0.027.
+- `cp6-v2-tied`: +0.003 on top of that, 0.705, with 1.32M parameters.
