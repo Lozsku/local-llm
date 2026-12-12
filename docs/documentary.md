@@ -18,6 +18,7 @@ Each chapter has: **the hook** (the question that opens it), **what happened**, 
 | 2026-12-12 | Rewrite: 900 lines in 8 files → 300 lines in 4 files, "Karpathy style" | `c068403` |
 | 2026-12-12 | Checkpoint 1: TinyStories explored, cleaned, 7 experiments | `d5cc918` |
 | 2026-12-12 | Fix: evaluate every run on the same text | `5ea17e4` |
+| 2026-12-12 | Noise floor re-measured: 0.017 → 0.003; old results re-graded | (this commit) |
 
 ---
 
@@ -97,13 +98,17 @@ O my lies night, 'tis him false you,
   "is the journaling happening correctly?", the honest answer was "partly". It was fixed before the results came in.
 - *Proving the fix:* a model with learning rate 0 never changes, so it should get the same score every time. Old
   grading: 4.5778, 4.5777, 4.5778. New grading: 4.5775, 4.5775, 4.5775.
+- *Was the wobble real?* With the fix, three new seeds spread by only 0.003 instead of 0.017. Then the old models
+  were re-graded on the same text: the conclusions survived. Only the 1M-character model is really worse
+  (0.911 vs about 0.874). Six models of the same recipe now define the "fog": anything closer than about 0.007 is noise.
 
 **Numbers for the screen.** 2,717,495 stories · 2.2 billion characters · 229 → 94 characters ·
-10,285 broken stories removed · noise 0.017 (12× Shakespeare) · 1M data read 20×: train 0.815 vs val 0.900.
+10,285 broken stories removed · noise 0.017 → 0.003 after fixing the grading · 1M data read 20×: train 0.815 vs val 0.900.
 
 **Visuals.**
 - [`media/cp1-data-size.png`](media/cp1-data-size.png): the 1M run's dashed train line pulling away from its val line
 - [`media/cp1-noise-floor.png`](media/cp1-noise-floor.png): three runs that differ only by seed, ending at different losses
+- [`media/cp1-noise-floor-fixed.png`](media/cp1-noise-floor-fixed.png): the same after fixing the grading, the lines end together
 
 **Before training:**
 ```

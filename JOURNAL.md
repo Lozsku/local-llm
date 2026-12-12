@@ -91,3 +91,25 @@ steps 0, 10 and 20, identical. Old version: 4.5778, 4.5777, 4.5778. Next: re-mea
 The old spread of 0.017 had two causes: different training (seed changes the starting weights and batch order) and
 different grading text. Only the first is left. Prediction: the spread drops from 0.017 to about 0.005, because
 50 random batches is only 0.9% of the validation text, so grading was probably the bigger cause.
+
+Results: val 0.8744 / 0.8761 / 0.8732, spread **0.003**. Prediction (about 0.005) was close; grading on different text
+was most of the old noise.
+
+Bonus check: the checkpoint 1 models were still on disk, so I re-graded them on the same fixed text (one-off script,
+not in the repo). It reproduces `ts-fixed-eval` exactly (0.8744), so it grades the same way.
+
+| Model | Old random grade | Fixed grade |
+|---|---|---|
+| clean, seed 1337 / 2 / 3 | 0.879 / 0.873 / 0.862 | 0.8776 / 0.8772 / 0.8700 |
+| 20M tokens | 0.865 | 0.8727 |
+| 5M tokens | 0.868 | 0.8759 |
+| 1M tokens | 0.900 | **0.9107** |
+
+What I learned:
+- **The real noise floor (training randomness only):** all 6 full-data models graded on the same text land between
+  0.8700 and 0.8776 (std about 0.003). Three seeds gave 0.003, which was a bit lucky. From now on, a difference has
+  to be bigger than about **0.007** to count.
+- **Checkpoint 1's conclusions hold:** 5M and 20M are inside the normal range, no different from all 2.2B tokens.
+  1M is clearly worse (0.911): memorization is the one real effect.
+- Same seed, different result: `ts-clean` (0.8776) and `ts-fixed-eval` (0.8744) both use seed 1337, but the new code
+  no longer uses the random generator for grading, so training sees its batches in a different order.
