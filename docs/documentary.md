@@ -23,7 +23,8 @@ Each chapter has: **the hook** (the question that opens it), **what happened**, 
 | 2026-12-12 | Split into words first; our 50 lines match Hugging Face's tokenizer | `a538115` |
 | 2026-12-12 | Vocabulary size: 1.26 → 0.80 bits per byte, bigger keeps winning | `0dfad41` |
 | 2026-12-12 | Checkpoint 3: the profiler's false alarm; longer context loses | `ef80435` |
-| 2026-12-12 | Checkpoint 4: the same model in MLX learns the same, 1.7× faster | (this commit) |
+| 2026-12-12 | Checkpoint 4: the same model in MLX learns the same, 1.7× faster | `11ebe03` |
+| 2026-12-12 | Checkpoint 5: 24 training experiments; the Muon bug; 0.800 → 0.721 | (this commit) |
 
 ---
 
@@ -251,6 +252,46 @@ Once upon a time, there was a little bird named Timmy. Timmy was very excited to
 but he could not.
 One day, Timmy saw a big tree. He thought, "Did I can whistle with this big, red ball?" He looked at the ball and
 laughed.
+```
+
+---
+
+## Chapter 5: Learning how to learn
+
+**The hook.** The model stays exactly the same. Only *how* it is trained changes: how big the steps are, how they
+shrink over time, which optimizer takes them. How much can that alone be worth?
+
+**What happened.** 24 runs, each changing one thing: six learning rates, three schedules, three warmups, three
+optimizers (AdamW, Lion, and the new Muon), four batch sizes, clipping, weight decay, initialization. A new number
+was logged too: the size of the biggest gradient, to catch moments where training lurches.
+
+**The surprise.** The learning rate used since the very first day, 1e-3, was simply too low. Never tested,
+just inherited. Six times higher was 0.035 better, and even ten times higher worked: one violent jolt (the gradient
+spiked 27× above normal), then it calmed down and won.
+
+**The mystery.** Muon, the optimizer that has been breaking speed records on small GPTs, came out *worst* by far.
+Instead of trusting the result, the library's source code was read line by line. Found: MLX mixes weight decay into
+the gradient *before* Muon normalizes it, and in a tiny model that decay drowned the real signal. One setting
+changed, and Muon went from worst to best.
+
+**The payoff.** All the winners together: 0.800 → 0.721 bits per byte. 10% better, with the same model, the same
+data and the same 2.5 minutes.
+
+**Numbers for the screen.** 24 experiments · learning rate 1e-3 → 6e-3 · gradient spike 67 (normal 2.5) ·
+Muon 1.16 → 0.748 after the fix · 0.800 → 0.721.
+
+**Visuals.**
+- [`media/cp5-experiments.png`](media/cp5-experiments.png): every experiment as a bar, winners in green
+- [`media/cp5-lr-sweep.png`](media/cp5-lr-sweep.png): the learning-rate curve, a steep wall and a flat floor
+- [`media/cp5-grad-norm.png`](media/cp5-grad-norm.png): the gradient spike at lr 1e-2
+- [`media/cp5-optimizers.png`](media/cp5-optimizers.png): old baseline to new recipe
+- Idea: the Muon fix as a scene: the source line highlighted, then the curve dropping
+
+**After checkpoint 5** (same tiny model, new recipe, 2.5 minutes):
+```
+Once upon a time, there was a little bird named Bobo. Bobo loved to fly very high in the sky. He would fly high in
+the sky and play.
+One day, while Bobo was flying, he saw a big billboard. The billboard was standing in a tree.
 ```
 
 ---

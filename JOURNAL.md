@@ -519,3 +519,25 @@ rest, WSD schedule, no weight decay. Batch stays 32 (16 is better but takes twic
 
 Prediction, before running: the gains overlap (the higher rate and WSD both fix "learning rate too low"; Muon
 already ignores AdamW's rate for most weights), so they don't add up: about 0.735, not 0.80 − 0.13.
+
+Result: **0.7206 and 0.7217** (two seeds), better than predicted (0.735). From 0.800 to 0.721: **10% fewer bits,
+from training settings alone**, same model, same data, same 2.5 minutes. The gains overlapped less than I expected.
+
+![every experiment vs the baseline](docs/media/cp5-experiments.png)
+![learning rate sweep](docs/media/cp5-lr-sweep.png)
+![from the old baseline to the new recipe](docs/media/cp5-optimizers.png)
+![gradient norm spike](docs/media/cp5-grad-norm.png)
+
+(Charts: `docs/media/cp5_charts.py`, and `plot.py --bpb` / `--y=grad_norm_max --log`. The broken Muon runs were
+overwritten by the fixed ones; their numbers are above.)
+
+Lessons:
+- **Test the settings you inherited.** lr 1e-3 came from checkpoint 0 and was never checked. It cost 0.035.
+- **Wrong predictions were about "no effect":** weight decay, WSD and warmup 1000 all mattered when I said they
+  wouldn't. Small effects add up once the noise is small enough to see them.
+- **When a famous method fails, suspect the setup first.** Muon went from worst to best by changing one setting,
+  found by reading the library's source.
+- Gradient norms explained the 1e-2 run (one big spike early, then calm) and the broken Muon (never settled).
+
+**Decision:** the combined recipe is the new default in `train_mlx.py` (lr 6e-3 → 6e-4, WSD, Muon 0.02 + AdamW,
+no weight decay). Baseline for checkpoint 6: **0.721 bpb**, noise about 0.001.
