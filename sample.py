@@ -1,7 +1,11 @@
 """
-Generate text from a trained model.
+Generate text from a trained PyTorch model (checkpoints 0-4, trained with train.py).
 
     uv run sample.py experiments/smoke "ROMEO:"
+
+For MLX models (checkpoint 5 onward, trained with train_mlx.py), use generate.py instead:
+
+    uv run generate.py experiments/cp7-size-31M "Once upon a time"
 """
 import sys
 import json
