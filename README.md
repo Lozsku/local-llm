@@ -41,7 +41,7 @@ uv run data/tinystories/prepare_bpe.py 4096 1000           # 1B characters → 2
 uv run train_mlx.py config/tinystories.py --dataset=ts-bpe4096-1000M \
     --n_layer=12 --n_embd=448 --n_head=7 --out_dir=experiments/cp7-size-31M     # the 31M model
 uv run generate.py experiments/cp7-size-31M "Once upon a time" --min_p=0.1 --temperature=1.0
-uv run serve.py                                            # a story page at http://127.0.0.1:8000
+uv run serve.py                                            # Tiny Storyteller at http://127.0.0.1:8000
 ```
 
 ## The code
@@ -55,7 +55,7 @@ uv run serve.py                                            # a story page at htt
 | [`train_mlx.py`](train_mlx.py) | The main training script since checkpoint 5: the same model in Apple's MLX |
 | [`model_mlx.py`](model_mlx.py) | The MLX model (v2: RoPE, RMSNorm, SwiGLU, QK-norm, tied embeddings) with a KV cache |
 | [`generate.py`](generate.py) | Writes text with any saved run: sampling options, quantization, batches, memory caps |
-| [`serve.py`](serve.py) | A tiny local web page for writing stories (127.0.0.1 only) |
+| [`serve.py`](serve.py) | Tiny Storyteller: a local web page where the model writes word by word (127.0.0.1 only) |
 | [`inference_lab.py`](inference_lab.py), [`eval_lab.py`](eval_lab.py) | The checkpoint 8 and 9 experiments |
 | [`paper/`](paper) | The write-up as a paper (`main.pdf`), with `figures.py` |
 | [`sample.py`](sample.py) | Generates text from a PyTorch model (checkpoints 0-4) |
