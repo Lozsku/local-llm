@@ -27,7 +27,9 @@ Each chapter has: **the hook** (the question that opens it), **what happened**, 
 | 2026-12-12 | Checkpoint 5: 24 training experiments; the Muon bug; 0.800 → 0.721 | `b6ab9e8` |
 | 2026-12-13 | Checkpoint 6: GPT-2 → Llama style, one part at a time; 0.721 → 0.701 with 28% fewer parameters | `97d1773` |
 | 2026-12-13 | Checkpoint 7: scaling to 31M; the compute U; the overheated night | `584749e` |
-| 2026-12-13 | Checkpoint 8: making it talk; the frozen Mac; int4, min-p, ALiBi past its length | (this commit) |
+| 2026-12-13 | Checkpoint 8: making it talk; the frozen Mac; int4, min-p, ALiBi past its length | `965daa0` |
+| 2026-12-13 | Checkpoint 9: a blinded judge; fluent sentences, forgetful stories; no copying | `6529804` |
+| 2026-12-13 | Checkpoint 10: Tiny Storyteller, word by word; the paper and the blog post | `e319075` |
 
 ---
 
@@ -411,6 +413,91 @@ one small experiment at a time, at low priority.
 ```
 Once upon a time, there was a big dog named Max. Max had a favorite toy. He was a very flexible dog. He could bend and
 twist in many ways. [...] Max said, "I want to play, Lily!" Lily smiled and said, "Okay, Max. Let's play!"
+```
+
+---
+
+## Chapter 9: The judge
+
+**The hook.** Every number so far measured how well the model *predicts* text. None of them measured whether its
+stories are any good. Can a story be graded fairly, and does the number we've been chasing agree with a reader?
+
+**What happened.** Six models wrote stories from the same 30 openings, with the same randomness for every model. Then
+three kinds of test:
+- **A judge.** Claude read 60 of the stories on a sheet with the model names hidden and the order shuffled, and scored
+  each one from 1 to 10 for grammar, consistency, creativity and plot, with a one-line note, before the answer key
+  was opened. This is the method of the TinyStories paper itself.
+- **A copying check.** Does the model invent stories, or stitch together pieces of its training text? Every 16-word
+  stretch was looked up in 100 million tokens of training data.
+- **Thirty quiz questions.** "Lily had a red ball and Tom had a blue kite... The ball was" — red or blue?
+
+**The surprise.** Grammar was nearly the same for every model, around 7 out of 10. What separated them was
+*consistency*: the small models write fluent sentences about characters they forget. Sam becomes Ben becomes Tom.
+A turtle climbing a hill turns into a rabbit halfway through, and that one was written by the biggest model. A red
+balloon turns blue, then yellow, then purple. The 31M model scored 5.5, the 1.3M model 4.2.
+
+**The twist.** The copying check almost told the wrong story. About 1 in 14 of the 16-word stretches in *real*
+held-out stories also appear in the training data, because TinyStories reuses stock passages. The models scored
+under 1 in 100. Without real stories as a control, the raw number would have looked like copying; with it, the models
+are clearly remixing, not reciting.
+
+**Behind the scenes.** The quiz was harder than expected in one specific place: keeping two objects apart. "The ball
+was red" is right only about half the time, even for the 31M model. Pronouns, cause and effect and simple world
+knowledge were easy for all of them.
+
+**Numbers for the screen.** 60 blinded stories · judge 4.2 → 5.5 out of 10 · consistency 2.9 → 4.7 ·
+copying 0.4-0.9% vs 7.3% for real stories · quiz 77% → 83%.
+
+**Visuals.**
+- [`media/cp9-evaluation.png`](media/cp9-evaluation.png): grammar, consistency and plot by model; the copying check
+  against real stories
+- The paper's Figure 12 (`paper/main.pdf`)
+- Idea: the judging sheet on screen, a story with its model name hidden, then the reveal; the balloon changing
+  colour word by word
+
+**The judge's favourite** (31M, scored 8/8/5/7):
+```
+Max and his dog went on a trip to the forest. They found the big, red ball. They were happy and played with the big,
+red ball. After they played, Max and his dog got hungry. They went to find some food. They saw a big tree with a lot
+of red apples. They picked one and shared it.
+```
+
+---
+
+## Chapter 10: Shipping it
+
+**The hook.** A model that only lives in a training log isn't finished. The last step is to make it something a person
+can sit down and use, and to tell the whole story.
+
+**What happened.** Tiny Storyteller: a small web page, about 75 lines of plain Python, that runs only on the laptop.
+You start a story, choose a storyteller size (1.3M, 3.4M or 31M), set the creativity and length, and watch the model
+write it word by word as it generates. One switch shades every word by how sure the model was when it picked it:
+amber for unsure, coral for a long shot.
+
+**The surprise.** The shading explains the stories. The strange turns, the wrong names and odd objects are mostly coral
+words: moments where the model rolled the dice on an unlikely word, and the story followed.
+
+**Behind the scenes.** Two bugs, both caught by looking. The first server crashed on its first story: MLX only runs on
+the thread that loaded the model, and the server answered every request on a new thread. And the first screenshot of
+the finished page showed every *confident* word in tiny grey capitals: a style name clashed with the page's label
+style. Neither would have shown up in a test that only checked the text.
+
+**The write-up.** The project became a paper ("Predict, Then Measure", 21 pages, written without "we" or "I"), a
+blog post, a slide deck and an animated explainer page, all built from the same logs.
+
+**Numbers for the screen.** ~75 lines · 3 storytellers · ~100 words per second · 10 checkpoints · 100+ runs ·
+1.258 → 0.581 bits per byte.
+
+**Visuals.**
+- [`media/storyteller.png`](media/storyteller.png): the page mid-story, with the confidence shading on
+- Idea: a screen recording of a story being written, then the shading switched on; the coral words lighting up
+  where the plot turns
+
+**The last story** (31M, written live in Tiny Storyteller):
+```
+Once upon a time, there was a little girl named Mia who found a shiny key. She was very happy and excited to find
+the key. She walked around her house and searched in her room. [...] They looked and looked, and finally, they found
+the key under the bed.
 ```
 
 ---
