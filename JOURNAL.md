@@ -952,3 +952,19 @@ Lessons:
   `judge_scores.json`; the sheet the judge saw is `judge_sheet.md`.
 
 **Checkpoint 9 done.**
+
+## Checkpoint 10: Ship it (2026-12-13)
+
+(Renumbered: the plan's optional instruction-tuning checkpoint was skipped, so "ship and write up" is checkpoint 10.)
+
+- **`serve.py`**: a local story page in ~75 lines of standard-library Python. Loads a model once, listens on
+  127.0.0.1 only, and generates with min-p 0.1 through `generate.py` (so the memory caps apply). First version used a
+  threaded server and failed with "There is no Stream(cpu, 1) in current thread": MLX runs on the thread that loaded
+  the model. A single-threaded server fixes it, and also means one story at a time. Tested: the 31M model writes
+  ~100 tokens/s at background priority.
+- **The write-up**: the paper (`paper/main.pdf`, "Predict, Then Measure"), the explainer and slide deck from earlier,
+  and a blog post (`docs/blog.md`).
+- Not done: publishing to the Hugging Face Hub (outward-facing; only if wanted), and Llama/GGUF export (QK-norm and
+  our tokenizer have no direct equivalent).
+
+**Checkpoint 10 done. The plan is complete.**

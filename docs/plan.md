@@ -218,7 +218,9 @@ At the end, combine the winners into your "v2" model and confirm the gains still
 
 ---
 
-## 🗣️ Checkpoint 10 (optional): Make your model follow instructions, still from scratch
+## 🗣️ Skipped: Make your model follow instructions, still from scratch
+
+> Skipped (decided 2026-12-13). "Ship and write up" below became checkpoint 10.
 
 - Train on TinyStories-Instruct, or format your data as "Write a story about X with the word Y."
 - Compare the pretrained-only model against the instruction-tuned one on whether it follows constraints.
@@ -226,7 +228,7 @@ At the end, combine the winners into your "v2" model and confirm the gains still
 
 ---
 
-## 🚀 Checkpoint 11: Ship and write up
+## 🚀 Checkpoint 10: Ship and write up (was checkpoint 11)
 
 - Serve it: `mlx_lm.server` (works if your model is Llama-compatible) or a small FastAPI + Gradio chat UI.
 - Write a final report from `JOURNAL.md`: the table of ablations, scaling plots, framework benchmarks and what surprised you.
