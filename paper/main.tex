@@ -35,8 +35,8 @@
 
 \begin{abstract}
 We build a GPT-style language model from scratch on a single fanless laptop (Apple M5 MacBook Air, 16\,GB unified
-memory) and study it one change at a time across eight checkpoints: data, tokenization, the data pipeline, the
-framework, training dynamics, architecture, scaling and inference. Every one of more than 100 experiments was committed
+memory) and study it one change at a time across ten checkpoints: data, tokenization, the data pipeline, the
+framework, training dynamics, architecture, scaling, inference, evaluation and deployment. Every one of more than 100 experiments was committed
 to version control together with a written prediction \emph{before} it ran, and every model is scored with the same
 metric, bits per byte (\bpb) on the full 22.35M-character TinyStories validation set. Starting from a 0.83M-parameter
 character model at 1.258\,\bpb, a byte-pair tokenizer written from scratch brings the same budget to 0.822; a
@@ -49,7 +49,9 @@ document three framework-level pitfalls with outsized effects: a weight-decay co
 that turned the best optimizer into the worst, an MLX AdamW default without bias correction, and an unbounded GPU
 buffer cache during autoregressive generation that froze the machine. At inference, int4 quantization costs only 0.003\,\bpb{} on the 31M model,
 min-p sampling gives the best diversity--fluency balance, speculative decoding is limited to $1.19\times$ by
-per-step overhead, and only ALiBi keeps working beyond the training context. Our predictions were right roughly half the
+per-step overhead, and only ALiBi keeps working beyond the training context. A blinded LLM judge rates the 31M model's
+stories 5.5/10 against 4.2 for 1.3M, with consistency, not grammar, separating the models, and a control-matched
+check shows the models do not copy their training text. Our predictions were right roughly half the
 time; most misses had the same shape: we expected a change not to matter, and it did.
 \end{abstract}
 
@@ -80,7 +82,8 @@ and that the largest architectural effects are the \emph{removal} of standard co
 \item Scaling curves at fixed data and at fixed compute on a laptop, with a compute-optimal ratio of about 8.5 tokens
 per parameter under our recipe.
 \item An inference study (KV cache, sampling, quantization, speculative decoding, batching and length
-extrapolation) on the resulting models, and engineering notes on three
+extrapolation) and an evaluation (a blinded LLM judge, probes and a control-matched copying check) on the resulting
+models, and engineering notes on three
 framework pitfalls that changed conclusions or the machine's stability.
 \item A ledger of written predictions and outcomes, as a record of where intuition about small models fails.
 \end{itemize}
@@ -623,6 +626,59 @@ throughput when generating several stories at once, with the time per step. (c) 
 later; QK-norm and our tokenizer have no direct equivalent in that format.
 
 % =====================================================================================================================
+\section{Evaluation beyond bits per byte (CP9)}
+\label{sec:eval}
+
+Bits per byte measures likelihood, not stories. We evaluated six models (the GPT-2-style 1.86M baseline and the v2
+family at 1.3M, 1.3M trained on $8.5\times$ more data, 3.4M, 11M and 31M) on 30 fixed story openings, one story per
+opening per model (min-$p$ 0.1, temperature 1.0, at most 200 new tokens with a sliding 128-token window, the length
+all models were trained on and all a learned position table allows).
+
+\paragraph{Judge.} Following \citet{eldan2023tinystories}, a large model graded the stories on grammar, consistency,
+creativity and plot (1--10). The judge was Claude (Opus 5.5), reading a blinded sheet of 60 stories (10 openings
+$\times$ 6 models, shuffled, model names replaced by ids) and scoring every story with a one-line justification
+before the key was opened. Scores rise with size, from 4.20 for the 1.3M v2 model to 5.50 for 31M, about four standard
+errors apart (Figure~\ref{fig:eval}a); the models in between are within noise at ten stories each. Grammar is similar
+everywhere (6.4--7.2); \textbf{consistency and plot separate the models} (consistency 2.9 $\rightarrow$ 4.7, plot
+3.7 $\rightarrow$ 5.5). The dominant failure at every size is identity drift: characters change names mid-story,
+a turtle becomes a rabbit, a red balloon becomes blue, yellow and purple. The 1.3M model trained on $8.5\times$ more
+data scores 4.88 vs.\ 4.20, in line with its \bpb{} gain (0.699 $\rightarrow$ 0.629). The GPT-2-style 1.86M model
+scores 5.15 despite a worse \bpb{} (0.720): within noise, but a reminder that \bpb{} and judged quality agree at the
+extremes more than in the middle.
+
+\paragraph{Copying.} We hashed every 8- and 16-token window of the first 100M training tokens and measured the share
+of each story's windows that also occur in training text. Real validation stories, never trained on, are the control:
+TinyStories reuses stock passages, so 7.3\% of their 16-token windows appear in the training text. Generated stories
+score only 0.4--0.9\% (Figure~\ref{fig:eval}b), and at 8 tokens they sit at or below the control (32--35\% vs.\ 36\%):
+the models remix stock phrases rather than copy stories. Without the control, a 7\% raw overlap would have looked like
+memorisation.
+
+\paragraph{Probes.} Thirty two-choice questions score whether the model assigns the right answer a higher
+log probability than the wrong one (chance 50\%). Accuracy rises from 77\% (1.3M) to 83\% (11M, 31M). Pronouns were
+solved by every model (5/5) and cause and effect nearly so (5--6/6). \textbf{Tracking two objects at once was the
+hardest} (2--4/5): the continuation of ``Lily had a red ball and Tom had a blue kite. [\ldots] The ball was'' is right
+only about half the time, even at 31M. With 30 questions, one question is 3.3 points, so only large differences are meaningful.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/evaluation.pdf}
+\caption{Evaluation. (a) Blinded judge scores by rubric dimension, with each model's average and standard error over
+ten stories. (b) Share of 16-token windows of the generated stories that also occur in the first 100M training tokens,
+against real validation stories as the control.}
+\label{fig:eval}
+\end{figure}
+
+% =====================================================================================================================
+\section{Shipping (CP10)}
+
+The final model is served by \code{serve.py}: about 75 lines of standard-library Python that load a run once, listen
+on the local machine only, and generate with min-$p$ sampling through the memory-capped generator. A threaded server
+failed immediately (MLX evaluates on the thread that created its stream), so the server handles one request at a time,
+which also bounds memory. The 31M model writes about 100 tokens/s at background priority. The plan's optional
+instruction-tuning stage was skipped; the write-up (this report, a slide deck, an explainer page and a blog post) is the
+rest of the final checkpoint.
+
+% =====================================================================================================================
 \section{How good were the predictions?}
 \label{sec:predictions}
 
@@ -666,6 +722,10 @@ CP & Prediction & Outcome & \\
 8 & Speculative decoding: $\sim$65\% acceptance at $k=4$, $\leq1.2\times$ speedup & 64\%, $1.19\times$ & \cmark \\
 8 & Batching scales almost linearly to 16 stories & $9.1\times$ at 16 & \cmark \\
 8 & Past 128 tokens: RoPE breaks, ALiBi holds, no position degrades slowly & ALiBi \emph{improves}; no position degrades fastest & \half \\
+9 & Judge scores rise with size; consistency and plot separate models & yes (4.2 $\rightarrow$ 5.5) & \cmark \\
+9 & 31M judged about 7/10 & 5.5 & \xmark \\
+9 & Stories copy training text a bit more than real text does & far less at 16 tokens (0.4--0.9\% vs.\ 7.3\%) & \xmark \\
+9 & Counting is the hardest probe & tracking two objects was & \xmark \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -679,7 +739,8 @@ seeds only for close calls; differences below about 0.003\,\bpb{} should be read
 1.86M parameters and reused at all sizes. The IsoFLOP analysis uses a single budget and the $6ND$ approximation,
 which ignores attention FLOPs. Speeds on a fanless laptop depend on temperature and, in CP8, on process priority; we
 report them as ratios within a condition. Bits per byte measures likelihood, not story quality, and the sampling judge
-inherits that limitation.
+inherits that limitation. The CP9 judge is a single LLM, the blinding is partial (style can reveal a model), each model
+has ten judged stories, and the probe set has 30 items.
 
 \section{Conclusion}
 
@@ -687,8 +748,10 @@ A single fanless laptop was enough to reproduce, at small scale, most of the qua
 language-model practice: tokenizers measured in bits per byte, a training recipe that matters more than the
 architecture, a Llama-style block that is a sum of small wins and avoided mistakes, smooth scaling with size and a
 compute-optimal model size near the Chinchilla regime. Some of the largest effects came not from methods but from
-defaults and implementations: an inherited learning rate, an optimizer flag, a framework's memory cache. Writing
-predictions down before running exposed how often ``this won't matter'' was wrong.
+defaults and implementations: an inherited learning rate, an optimizer flag, a framework's memory cache. A blinded judge confirmed what
+\bpb{} suggested at the extremes and added what it cannot show: the models' weakness is keeping characters and
+objects consistent, not grammar. Writing predictions down before running exposed how often ``this won't matter''
+was wrong.
 
 \clearpage
 \bibliographystyle{plainnat}
@@ -776,6 +839,8 @@ uv run train_mlx.py config/tinystories.py \
 uv run generate.py experiments/cp7-size-31M "Once upon a time" \
     --min_p=0.1 --temperature=1.0
 uv run inference_lab.py quantize
+uv run eval_lab.py stories        # then metrics, probes, sheet, unblind
+uv run serve.py                   # local story page on 127.0.0.1:8000
 \end{verbatim}}
 
 \end{document}

@@ -318,3 +318,40 @@ if all(os.path.exists(f'experiments/cp8/{n}.json') for n in ('speculative', 'bat
     label(c, '(c) Longer than trained')
     fig.tight_layout(w_pad=1.4)
     save(fig, 'inference2')
+
+# 11. Evaluation (CP9) -----------------------------------------------------------------------------------------------
+if all(os.path.exists(f'experiments/cp9/{n}.json') for n in ('judge', 'metrics', 'probes', 'judge_key')):
+    judge = json.load(open('experiments/cp9/judge.json'))
+    met = json.load(open('experiments/cp9/metrics.json'))
+    key = json.load(open('experiments/cp9/judge_key.json'))
+    sc = json.load(open('experiments/cp9/judge_scores.json'))
+    models = ['v2 1.3M', 'v2 1.3M, 8.5x data', 'v2 3.4M', 'v2 11M', 'v2 31M', 'GPT-2 style 1.86M']
+    short = ['v2 1.3M', 'v2 1.3M\n8.5× data', 'v2 3.4M', 'v2 11M', 'v2 31M', 'GPT-2\n1.86M']
+    dims, dcol = ['grammar', 'consistency', 'creativity', 'plot'], [GRAY, BLUE, ORANGE, GREEN]
+    fig, (a, b) = plt.subplots(1, 2, figsize=(FULL, 2.3), gridspec_kw={'width_ratios': [1.6, 1]})
+    w = 0.19
+    for j, (d, col) in enumerate(zip(dims, dcol)):
+        a.bar(np.arange(6) + (j - 1.5) * w, [judge[m][d] for m in models], w * 0.92, color=col, label=d, zorder=2)
+    avg = [judge[m]['average'] for m in models]
+    se = [np.std([np.mean([sc[s][d] for d in dims]) for s, k in key.items() if k['model'] == m], ddof=1) / np.sqrt(10)
+          for m in models]
+    a.errorbar(np.arange(6), avg, yerr=se, fmt='D', color='black', ms=3.5, capsize=2, lw=0.8, label='average ± s.e.',
+               zorder=3)
+    a.set_xticks(range(6), short)
+    a.set_ylim(0, 10.5)
+    a.set_ylabel('judge score (1-10)')
+    a.legend(ncol=5, fontsize=6.2, loc='upper center', columnspacing=0.8, handlelength=1)
+    a.grid(axis='x', visible=False)
+    label(a, '(a) Blinded judge, 10 stories per model')
+    vals = [100 * met[m]['16-gram overlap'] for m in models] + [100 * met['validation text (control), 16-gram overlap']]
+    b.barh(range(7), vals, color=[BLUE] * 6 + [GRAY], height=0.6, zorder=2)
+    for i, v in enumerate(vals):
+        b.text(v + 0.15, i, f'{v:.1f}%', va='center', fontsize=6.5)
+    b.set_yticks(range(7), [s.replace('\n', ' ') for s in short] + ['real val. stories'])
+    b.invert_yaxis()
+    b.set_xlim(0, 8.8)
+    b.set_xlabel('16-token windows also in training text')
+    b.grid(axis='y', visible=False)
+    label(b, '(b) Copying check')
+    fig.tight_layout(w_pad=1.5)
+    save(fig, 'evaluation')
