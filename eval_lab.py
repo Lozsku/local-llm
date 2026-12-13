@@ -111,7 +111,9 @@ def stories():
         for i, prompt in enumerate(PROMPTS):
             mx.random.seed(1000 + i)                      # the same seed for the same opening, for every model
             ids = mx.array([encode(prompt)])
-            text = decode(generate(model, ids, 200, temperature=1.0, min_p=0.1)[0].tolist())
+            # no cache: a sliding 128-token window, the length every model was trained on (and all a learned
+            # position table allows)
+            text = decode(generate(model, ids, 200, use_cache=False, temperature=1.0, min_p=0.1)[0].tolist())
             result[name].append(text.split('<|endoftext|>')[0].strip())  # one story: stop at the end marker
         print(f'{name}: {len(result[name])} stories', flush=True)
         del model

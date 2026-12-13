@@ -888,6 +888,8 @@ Code: `eval_lab.py` (commit above). Six models: the GPT-2-style 1.86M (CP6 basel
 1.3M with 8.5× more data (`cp7-iso-1.3M`), 3.4M, 11M and 31M.
 - **30 fixed story openings**, one story each per model (min-p 0.1, temperature 1.0, ≤ 200 tokens, same seed per
   opening for every model).
+  Generated with a sliding 128-token window (no KV cache): the length every model was trained on, and all the
+  GPT-2 model's learned position table allows (the first attempt stopped on exactly that).
 - **Metrics:** distinct-2, repetition (repeated word 4-grams), and **memorization**: the share of each story's
   8-token and 16-token windows that also appear in the first 100M training tokens, against real validation text as
   the control (TinyStories repeats itself, so some overlap is normal).
