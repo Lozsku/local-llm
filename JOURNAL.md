@@ -847,3 +847,37 @@ Not run yet: speculative decoding, batching, long context.
 
 **Paper.** `paper/main.tex` (arXiv-style write-up of checkpoints 0-8, rendered with tectonic to `paper/main.pdf`),
 figures redrawn in print style by `paper/figures.py`.
+
+**The last three experiments** (same caps, background priority, one at a time; memory stayed at 62-63% free):
+
+Speculative decoding (`speculative.json`; 3.4M drafts, 31M checks, greedy, 200 tokens): every run produced text
+identical to the 31M model alone. Acceptance 84% / 75% / 68% / 64% / 53% / 47% at k = 1 / 2 / 3 / 4 / 6 / 8; speedup
+0.93 / 1.05 / 1.07 / **1.19** / 1.06 / 0.82×. The draft is only 2.5× faster than the target at batch 1 (432 vs 174
+tok/s): both are mostly per-step overhead, so guessing four tokens costs more than half a target step. Prediction
+(~65% at k = 4, ≤ 1.2× speedup): right on both.
+
+Batching (`batching.json`, 31M, 128 tokens): total 175 / 340 / 493 / 882 / 1,586 tok/s at 1 / 2 / 4 / 8 / 16 stories
+(9.1× at 16); each step 5.7 → 10.1 ms; peak memory 136 → 290 MB. Prediction (almost linear to 16): right.
+
+Long context (`context.json`, 1.3M CP6 models trained on 128-token windows, scored on 512-token windows, bpb by
+position 0-127 / 128-255 / 256-511): **ALiBi 0.723 / 0.683 / 0.681** — it doesn't just hold, it gets *better*, using
+context it never saw in training. RoPE 0.701 / 0.716 / 0.894: fine for one more training length, then breaks. No
+position 0.740 / 0.775 / 1.149: worst. Learned positions can't run past 128. Prediction (RoPE breaks, ALiBi holds, no
+position degrades slowly): half right; ALiBi improved, and no position degraded fastest, not slowest.
+
+![checkpoint 8: quantization, speculative decoding, long context](docs/media/cp8-inference.png)
+
+(Chart: `docs/media/cp8_charts.py`; paper figures: `paper/figures.py`.)
+
+Lessons:
+- **At this size, generation speed is overhead, not arithmetic.** That one fact explains the small KV-cache gain at
+  short lengths, the weak speculative decoding, and why batching is nearly free.
+- **Quantize big models, not small ones:** int4 cost the 31M model 0.003 and the 1.3M model 0.016. Choose hidden sizes
+  that divide into 64 if the model will be quantized.
+- **The best position encoding depends on the question:** RoPE won inside the training length (CP6); only ALiBi keeps
+  working beyond it.
+- **Sampling:** min-p 0.1 is the best default here; greedy loops; repetition penalties are blunt.
+- **Cap memory before measuring** (the freeze above).
+
+Not done: exporting v2 to the Hugging Face Llama format / GGUF (QK-norm and our tokenizer have no direct equivalent).
+**Checkpoint 8 done.**

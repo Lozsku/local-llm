@@ -1,0 +1,32 @@
+{
+  "batch 1": {
+    "total tok/s": 175,
+    "per story tok/s": 175,
+    "ms per step": 5.7,
+    "peak MB": 136
+  },
+  "batch 2": {
+    "total tok/s": 340,
+    "per story tok/s": 170,
+    "ms per step": 5.9,
+    "peak MB": 146
+  },
+  "batch 4": {
+    "total tok/s": 493,
+    "per story tok/s": 123,
+    "ms per step": 8.1,
+    "peak MB": 169
+  },
+  "batch 8": {
+    "total tok/s": 882,
+    "per story tok/s": 110,
+    "ms per step": 9.1,
+    "peak MB": 199
+  },
+  "batch 16": {
+    "total tok/s": 1586,
+    "per story tok/s": 99,
+    "ms per step": 10.1,
+    "peak MB": 290
+  }
+}

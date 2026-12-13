@@ -271,3 +271,50 @@ if os.path.exists('experiments/cp8/cache.json') and os.path.exists('experiments/
     label(b, '(b) Sampling: diversity vs. fluency')
     fig.tight_layout(w_pad=2.5)
     save(fig, 'inference')
+
+# 10. Speculative decoding, batching, long context ---------------------------------------------------------------------
+if all(os.path.exists(f'experiments/cp8/{n}.json') for n in ('speculative', 'batching', 'context')):
+    spec = json.load(open('experiments/cp8/speculative.json'))
+    bat = json.load(open('experiments/cp8/batching.json'))
+    ctx = json.load(open('experiments/cp8/context.json'))
+    fig, (a, b, c) = plt.subplots(1, 3, figsize=(FULL, 2.1))
+    ks = [1, 2, 3, 4, 6, 8]
+    a.plot(ks, [spec[f'k={k}']['speedup'] for k in ks], 'o-', color=BLUE, ms=4, label='speedup vs. 31M alone')
+    a.plot(ks, [spec[f'k={k}']['acceptance'] for k in ks], 's--', color=ORANGE, ms=3.5, label='draft acceptance rate')
+    a.axhline(1, color='black', lw=0.6)
+    a.set_xlabel('draft tokens per round $k$')
+    a.set_ylim(0.4, 1.3)
+    a.legend(fontsize=6.3, loc='lower left')
+    label(a, '(a) Speculative decoding')
+    bs = [1, 2, 4, 8, 16]
+    b.plot(bs, [bat[f'batch {x}']['total tok/s'] for x in bs], 'o-', color=BLUE, ms=4, label='total tokens/s')
+    b.plot(bs, [bat[f'batch {x}']['total tok/s'] / bat['batch 1']['total tok/s'] * 0 + 175 * x for x in bs], ':',
+           color=GRAY, lw=1, label='perfect scaling')
+    b.set_xscale('log', base=2)
+    b.set_yscale('log', base=2)
+    b.set_xticks(bs, [str(x) for x in bs])
+    b.set_yticks([128, 256, 512, 1024, 2048], ['128', '256', '512', '1k', '2k'])
+    b.minorticks_off()
+    b.set_xlabel('stories generated at once')
+    b.legend(fontsize=6.3, loc='upper left')
+    for x in bs:
+        b.annotate(f"{bat[f'batch {x}']['ms per step']:.1f} ms", (x, bat[f'batch {x}']['total tok/s']),
+                   textcoords='offset points', xytext=(3, -9), fontsize=6)
+    label(b, '(b) Batching (31M)')
+    buckets = ['0-128', '128-256', '256-512']
+    for name, col, mk in [('RoPE', BLUE, 'o'), ('ALiBi', GREEN, 's'), ('no position', RED, '^'),
+                          ('learned (GPT-2 baseline)', GRAY, 'D')]:
+        ys = [ctx[name].get(bk) for bk in buckets]
+        xs = [i for i, y in enumerate(ys) if y is not None]
+        c.plot(xs, [ys[i] for i in xs], marker=mk, color=col, ms=4, label=name.replace(' (GPT-2 baseline)', ''))
+    c.axvspan(-0.3, 0.5, color=GRAY, alpha=0.08, lw=0)
+    c.text(0.1, 1.18, 'trained\nlength', fontsize=6.5, color=GRAY, ha='center', va='top')
+    c.set_xticks(range(3), ['0-127', '128-255', '256-511'])
+    c.set_xlim(-0.3, 2.3)
+    c.set_xlabel('token position in a 512-token window')
+    c.set_ylabel('bits per byte (val)')
+    c.set_ylim(0.62, 1.2)
+    c.legend(fontsize=6.3, loc='upper center', bbox_to_anchor=(0.55, 1.0))
+    label(c, '(c) Longer than trained')
+    fig.tight_layout(w_pad=1.4)
+    save(fig, 'inference2')

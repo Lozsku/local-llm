@@ -1,0 +1,47 @@
+{
+  "target alone tok/s": 174,
+  "draft alone tok/s": 432,
+  "k=1": {
+    "tok/s": 162,
+    "speedup": 0.93,
+    "acceptance": 0.835,
+    "tokens per target call": 1.83,
+    "same as target alone": 1.0
+  },
+  "k=2": {
+    "tok/s": 184,
+    "speedup": 1.05,
+    "acceptance": 0.75,
+    "tokens per target call": 2.5,
+    "same as target alone": 1.0
+  },
+  "k=3": {
+    "tok/s": 186,
+    "speedup": 1.07,
+    "acceptance": 0.677,
+    "tokens per target call": 3.03,
+    "same as target alone": 1.0
+  },
+  "k=4": {
+    "tok/s": 207,
+    "speedup": 1.19,
+    "acceptance": 0.643,
+    "tokens per target call": 3.57,
+    "same as target alone": 1.0
+  },
+  "k=6": {
+    "tok/s": 184,
+    "speedup": 1.06,
+    "acceptance": 0.528,
+    "tokens per target call": 4.17,
+    "same as target alone": 1.0
+  },
+  "k=8": {
+    "tok/s": 142,
+    "speedup": 0.82,
+    "acceptance": 0.47,
+    "tokens per target call": 4.76,
+    "same as target alone": 1.0
+  },
+  "text": "Once upon a time, there was a little girl named Lily. She had a toy box with many toys. One day, she found a new toy in her toy box. It was a small, round, and round, and round. Lily was very happy.\nLily wanted to play with the toy all day. She tried to fit the toy in her toy box, but it was too big. She tried to fit the toy in her toy box, but it was too big. Lily felt sad.\nThen, Lily had an idea. She found a big, round ball and put it in her toy box. She pushed the ball with the other toys. The ball fit in her toy box! Lily was so happy. She played with her new toy all day long.\n<|endoftext|>\nOnce upon a time, there was a little girl named Lily. She loved to play outside in the sun. One day, she saw a big, red ball in the grass. She wanted to play with it"
+}

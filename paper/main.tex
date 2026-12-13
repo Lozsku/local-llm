@@ -26,8 +26,7 @@
 \newcommand{\code}[1]{\texttt{\small #1}}
 \newcommand{\bpb}{bpb}
 
-\title{\textbf{Prediction-First Small Language Model Research on a Fanless Laptop:\\
-Tokenization, Training, Architecture, Scaling and Inference from 1M to 31M Parameters}}
+\title{\textbf{Predict, Then Measure: An End-to-End Study of Small Language Models\\from Tokenizer to Inference}}
 \author{[Author name]\thanks{Code, logs and journal: \url{https://github.com/Lozsku/local-llm} (private at time of writing).}}
 \date{December 2026}
 
@@ -48,7 +47,9 @@ QK-norm, no biases, tied embeddings) reaches 0.701 with 28\% fewer parameters; a
 5M parameters, about 8.5 training tokens per parameter, somewhat below the Chinchilla ratio of 20. Along the way we
 document three framework-level pitfalls with outsized effects: a weight-decay coupling in MLX's Muon implementation
 that turned the best optimizer into the worst, an MLX AdamW default without bias correction, and an unbounded GPU
-buffer cache during autoregressive generation that froze the machine. Our predictions were right roughly half the
+buffer cache during autoregressive generation that froze the machine. At inference, int4 quantization costs only 0.003\,\bpb{} on the 31M model,
+min-p sampling gives the best diversity--fluency balance, speculative decoding is limited to $1.19\times$ by
+per-step overhead, and only ALiBi keeps working beyond the training context. Our predictions were right roughly half the
 time; most misses had the same shape: we expected a change not to matter, and it did.
 \end{abstract}
 
@@ -78,7 +79,8 @@ this scale training choices are worth roughly $2.5\times$ more than architecture
 and that the largest architectural effects are the \emph{removal} of standard components (post-norm: $+0.045$).
 \item Scaling curves at fixed data and at fixed compute on a laptop, with a compute-optimal ratio of about 8.5 tokens
 per parameter under our recipe.
-\item An inference study (KV cache, sampling, quantization) on the resulting models, and engineering notes on three
+\item An inference study (KV cache, sampling, quantization, speculative decoding, batching and length
+extrapolation) on the resulting models, and engineering notes on three
 framework pitfalls that changed conclusions or the machine's stability.
 \item A ledger of written predictions and outcomes, as a record of where intuition about small models fails.
 \end{itemize}
@@ -584,10 +586,41 @@ against fluency for ten sampling settings on the 31M model; lower and further ri
 \label{fig:inference}
 \end{figure}
 
-\paragraph{Not yet run.} Speculative decoding \citep{leviathan2023speculative,chen2023speculative} (a 3.4M draft for
-the 31M target; implementation verified to reproduce greedy output exactly), batched generation and
-length-extrapolation beyond the 128-token training context (RoPE vs.\ ALiBi vs.\ none) are implemented but were paused
-after the incident above and will be reported in a later version.
+\paragraph{Speculative decoding.} The 3.4M model drafts $k$ tokens greedily; the 31M model checks all of them in one
+forward pass and keeps the longest agreeing prefix plus its own next token
+\citep{leviathan2023speculative,chen2023speculative}. The implementation was verified to reproduce plain greedy output
+exactly (a model drafting for itself is accepted 100\% of the time), and every run below produced text identical to the
+31M model alone. Acceptance falls from 84\% at $k=1$ to 47\% at $k=8$, while the tokens gained per target call rise
+from 1.8 to 4.8. The best speedup is only $1.19\times$, at $k=4$ (64\% acceptance), and $k=8$ is slower than no
+drafting (Figure~\ref{fig:inference2}a). The reason is the draft's cost: at batch size 1 the 3.4M model generates
+only $2.5\times$ faster than the 31M model (432 vs.\ 174 tokens/s), because both are dominated by per-step overhead
+rather than arithmetic, so drafting four tokens costs more than half a target step.
+
+\paragraph{Batching.} Generating several stories at once (Figure~\ref{fig:inference2}b) raised total throughput from
+175 to 1,586 tokens/s at 16 stories ($9.1\times$), while each step slowed only from 5.7 to 10.1\,ms and peak memory grew
+from 136 to 290\,MB. Per-story speed fell from 175 to 99 tokens/s: batching trades a little latency for a lot of
+throughput, the same overhead-bound regime that limits speculative decoding.
+
+\paragraph{Longer than trained.} The 1.3M CP6 models were trained on 128-token windows. On 512-token validation windows
+(Figure~\ref{fig:inference2}c), ALiBi \citep{press2022alibi} extrapolates and even \emph{improves} beyond its training
+length (0.723 at positions 0--127, 0.683 at 128--255, 0.681 at 256--511), using the extra context it never saw in
+training. RoPE holds for one more training length (0.716 at 128--255, from 0.701) and then degrades (0.894 at
+256--511). With no position encoding the model degrades fastest (1.149 at 256--511), and learned positions cannot run
+past 128 at all. Within the training length RoPE was the best encoding (\S\ref{sec:arch}); beyond it, ALiBi is the
+only one that keeps working, the trade-off \citet{press2022alibi} were designed around.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/inference2.pdf}
+\caption{(a) Speculative decoding with a 3.4M draft and a 31M target: speedup over the target alone and the share of
+drafted tokens accepted, by draft length $k$ (outputs identical to the target alone in every run). (b) Total
+throughput when generating several stories at once, with the time per step. (c) Validation \bpb{} by position for
+1.3M models trained on 128-token windows and evaluated on 512-token windows.}
+\label{fig:inference2}
+\end{figure}
+
+\paragraph{Not run.} Exporting the v2 model to the Hugging Face Llama format (and from there to GGUF) is left for
+later; QK-norm and our tokenizer have no direct equivalent in that format.
 
 % =====================================================================================================================
 \section{How good were the predictions?}
@@ -601,11 +634,11 @@ about measurement itself (noise, framework parity) and about directions, not siz
 
 \begin{table}[H]
 \centering
-\small
+\footnotesize
 \caption{Selected predictions, written and committed before each run, and outcomes. \cmark: right; \xmark: wrong;
 \half: right direction, wrong size.}
 \label{tab:predictions}
-\begin{tabular}{@{}lp{6.1cm}p{5.6cm}c@{}}
+\begin{tabular}{@{}lp{6.6cm}p{6.0cm}c@{}}
 \toprule
 CP & Prediction & Outcome & \\
 \midrule
@@ -630,6 +663,9 @@ CP & Prediction & Outcome & \\
 8 & Greedy repeats most and is judged most fluent & yes (13.6\%, 0.223) & \cmark \\
 8 & A repetition penalty costs a little fluency & judge \bpb{} nearly doubles & \xmark \\
 8 & int4 costs $+0.02$ at 31M, more for small models & $+0.003$ at 31M; $+0.013$/$+0.016$ small & \half \\
+8 & Speculative decoding: $\sim$65\% acceptance at $k=4$, $\leq1.2\times$ speedup & 64\%, $1.19\times$ & \cmark \\
+8 & Batching scales almost linearly to 16 stories & $9.1\times$ at 16 & \cmark \\
+8 & Past 128 tokens: RoPE breaks, ALiBi holds, no position degrades slowly & ALiBi \emph{improves}; no position degrades fastest & \half \\
 \bottomrule
 \end{tabular}
 \end{table}

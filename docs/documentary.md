@@ -26,7 +26,8 @@ Each chapter has: **the hook** (the question that opens it), **what happened**, 
 | 2026-12-12 | Checkpoint 4: the same model in MLX learns the same, 1.7× faster | `11ebe03` |
 | 2026-12-12 | Checkpoint 5: 24 training experiments; the Muon bug; 0.800 → 0.721 | `b6ab9e8` |
 | 2026-12-13 | Checkpoint 6: GPT-2 → Llama style, one part at a time; 0.721 → 0.701 with 28% fewer parameters | `97d1773` |
-| 2026-12-13 | Checkpoint 7: scaling to 31M; the compute U; the overheated night | (this commit) |
+| 2026-12-13 | Checkpoint 7: scaling to 31M; the compute U; the overheated night | `584749e` |
+| 2026-12-13 | Checkpoint 8: making it talk; the frozen Mac; int4, min-p, ALiBi past its length | (this commit) |
 
 ---
 
@@ -368,6 +369,48 @@ best size for the budget: ~5M · 8.5 tokens per parameter (Chinchilla: 20).
 Once upon a time, there was a little bird named Pippa. Pippa loved to fly high in the sky. [...]
 One day, Pippa saw a big party coming. She had an idea. She wanted to decorate her party with all the pretty things
 she could find. [...] Everyone was happy and having fun.
+```
+
+---
+
+## Chapter 8: Making it talk
+
+**The hook.** Training is half the story. A model is only useful when it writes, fast, and well. How do you make a
+31-million-parameter storyteller quick, small and interesting to read, on the same laptop?
+
+**What happened.** A proper text generator was built, with a "memory" of what the model has already read (the KV
+cache), ten ways of choosing the next word, models squeezed from 32 bits per number down to 4, a small model guessing
+ahead for a big one (speculative decoding), many stories at once, and stories longer than anything the models were
+trained on.
+
+**The crisis.** The first benchmark froze the Mac. Memory and CPU hit 100%, and the terminal had to be force-quit.
+The cause was hidden in the framework: MLX keeps old GPU memory for reuse, and generation needs a slightly bigger
+block for every new word, so the pile grew with the square of the story length, about 19 GB by 2,048 words. A
+30-second test with hard caps proved it: with the caps, the pile stops at half a gigabyte. Everything after that ran
+one small experiment at a time, at low priority.
+
+**The surprises.**
+- Squeezing the 31M model to 4 bits cost almost nothing (+0.003), while the small models lost five times more: big
+  models are more robust.
+- Greedy decoding (always the most likely word) wrote the same story twenty times, looping inside it, yet a judge model
+  rated it the most natural. "Min-p" sampling gave the best balance.
+- The small model guessed the big model's next word right 64% of the time, but that only made it 1.19× faster: at
+  this size, every step costs the same fixed overhead, big model or small.
+- Past its training length, ALiBi didn't just survive, it got *better*, while RoPE, the winner inside the training
+  length, broke down.
+
+**Numbers for the screen.** 19 GB → 0.5 GB · 123 MB → 41 MB at 4 bits, +0.003 · 64% of guesses accepted, 1.19× ·
+16 stories at once: 9.1× · ALiBi past its length: 0.723 → 0.681.
+
+**Visuals.**
+- [`media/cp8-inference.png`](media/cp8-inference.png): quantization by size, speculative decoding, long context
+- The paper's Figures 10-11 (`paper/main.pdf`)
+- Idea: the frozen-Mac moment as a scene: the memory graph climbing, then the capped run flattening at 0.5 GB
+
+**After checkpoint 8** (31M, min-p 0.1):
+```
+Once upon a time, there was a big dog named Max. Max had a favorite toy. He was a very flexible dog. He could bend and
+twist in many ways. [...] Max said, "I want to play, Lily!" Lily smiled and said, "Okay, Max. Let's play!"
 ```
 
 ---

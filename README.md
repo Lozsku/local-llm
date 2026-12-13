@@ -6,7 +6,7 @@
   <img alt="Apple Silicon" src="https://img.shields.io/badge/Apple%20Silicon-M5%20·%2016GB-0d1117?style=for-the-badge&logo=apple&logoColor=white">
   <img alt="PyTorch" src="https://img.shields.io/badge/PyTorch-MPS-ee4c2c?style=for-the-badge&logo=pytorch&logoColor=white">
   <img alt="Dataset" src="https://img.shields.io/badge/data-TinyStories-a78bfa?style=for-the-badge">
-  <img alt="Status" src="https://img.shields.io/badge/status-checkpoint%208-fbbf24?style=for-the-badge">
+  <img alt="Status" src="https://img.shields.io/badge/status-checkpoint%209-fbbf24?style=for-the-badge">
 </p>
 
 A small GPT, built from scratch on a MacBook Air (M5, 16 GB). The goal isn't one big model: it's to **change one thing at a time, measure what it does, and write down what I learn.**
@@ -67,7 +67,7 @@ Each run saves `settings.json`, `log.csv`, `final.json` and `samples.txt` in `ex
 | 5 | Training: learning rate, schedules, optimizers (Muon; 0.800 → 0.721) | ✅ done |
 | 6 | Architecture: GPT-2 → Llama style (0.721 → 0.701, 28% fewer parameters) | ✅ done |
 | 7 | Scaling 1.3M → 31M (0.699 → 0.581); best size for a fixed budget ≈ 8 tokens per parameter | ✅ done |
-| 8 | Fast generation: KV cache, quantization | |
+| 8 | Generation: KV cache, sampling (min-p wins), int4 (+0.003 at 31M), speculative decoding, ALiBi past its length | ✅ done |
 | 9 | Evaluation: beyond the loss | |
 | 10 | Instruction tuning (optional) | |
 | 11 | Ship it and write it up | |
