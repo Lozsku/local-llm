@@ -26,10 +26,26 @@ uv run train.py --seed=2 --out_dir=experiments/seed2
 uv run train.py config/tinystories.py
 ```
 
+### Getting the data
+
+Checkpoints 1 onward use **TinyStories** (Eldan & Li, 2023), the GPT-4-written version from Hugging Face
+([`roneneldan/TinyStories`](https://huggingface.co/datasets/roneneldan/TinyStories)): about 2.2 GB of training text and
+22 MB of validation text. Download the two files into `data/tinystories/` under the names the scripts expect:
+
+```bash
+curl -L -o data/tinystories/train.txt \
+  https://huggingface.co/datasets/roneneldan/TinyStories/resolve/main/TinyStoriesV2-GPT4-train.txt   # 2,227,753,162 bytes
+curl -L -o data/tinystories/valid.txt \
+  https://huggingface.co/datasets/roneneldan/TinyStories/resolve/main/TinyStoriesV2-GPT4-valid.txt   # 22,502,601 bytes
+```
+
+The data and everything made from it stay out of git (`.gitignore`); plan for about 12 GB of disk in total. Tiny
+Shakespeare (checkpoint 0) downloads itself in `data/shakespeare/prepare.py`.
+
 TinyStories with our BPE tokenizer (checkpoint 2):
 
 ```bash
-uv run data/tinystories/prepare.py             # download and clean TinyStories (characters)
+uv run data/tinystories/prepare.py             # clean TinyStories (characters)
 uv run data/tinystories/prepare_bpe.py 4096    # tokenize it with our BPE, vocabulary 4096
 uv run train.py config/tinystories.py
 ```
