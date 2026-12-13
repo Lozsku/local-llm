@@ -1,0 +1,46 @@
+{
+  "validation text (control), 8-gram overlap": 0.356,
+  "GPT-2 style 1.86M": {
+    "8-gram overlap": 0.327,
+    "16-gram overlap": 0.008,
+    "distinct_2": 0.672,
+    "repetition": 0.013,
+    "words per story": 95.8
+  },
+  "v2 1.3M": {
+    "8-gram overlap": 0.318,
+    "16-gram overlap": 0.009,
+    "distinct_2": 0.653,
+    "repetition": 0.015,
+    "words per story": 102.5
+  },
+  "v2 1.3M, 8.5x data": {
+    "8-gram overlap": 0.349,
+    "16-gram overlap": 0.009,
+    "distinct_2": 0.684,
+    "repetition": 0.011,
+    "words per story": 98.2
+  },
+  "v2 3.4M": {
+    "8-gram overlap": 0.349,
+    "16-gram overlap": 0.006,
+    "distinct_2": 0.655,
+    "repetition": 0.027,
+    "words per story": 103.4
+  },
+  "v2 11M": {
+    "8-gram overlap": 0.33,
+    "16-gram overlap": 0.004,
+    "distinct_2": 0.69,
+    "repetition": 0.018,
+    "words per story": 95.6
+  },
+  "v2 31M": {
+    "8-gram overlap": 0.333,
+    "16-gram overlap": 0.008,
+    "distinct_2": 0.653,
+    "repetition": 0.029,
+    "words per story": 119.5
+  },
+  "validation text (control), 16-gram overlap": 0.073
+}

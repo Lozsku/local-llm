@@ -907,3 +907,48 @@ Predictions, before running:
 - **Probes:** world knowledge and pronouns are easy (> 80% for every model); counting is hardest (near chance for
   small models). Overall accuracy rises with size, from ~65% (1.3M) to ~85% (31M).
 - **Diversity:** similar across models (same sampling); smaller models repeat themselves a little more.
+
+Results (`experiments/cp9/`):
+
+| Model | Judge avg (± s.e.) | Grammar | Consistency | Creativity | Plot | Probes | 16-gram overlap | Repetition |
+|---|---|---|---|---|---|---|---|---|
+| GPT-2 style 1.86M | 5.15 ± 0.33 | 7.1 | 3.9 | 4.8 | 4.8 | 77% | 0.8% | 1.3% |
+| v2 1.3M | **4.20** ± 0.20 | 6.4 | 2.9 | 3.8 | 3.7 | 77% | 0.9% | 1.5% |
+| v2 1.3M, 8.5× data | 4.88 ± 0.30 | 7.1 | 3.7 | 4.5 | 4.2 | 77% | 0.9% | 1.1% |
+| v2 3.4M | 4.70 ± 0.35 | 6.8 | 3.8 | 4.1 | 4.1 | 80% | 0.6% | 2.7% |
+| v2 11M | 4.95 ± 0.30 | 6.9 | 4.5 | 4.0 | 4.4 | 83% | 0.4% | 1.8% |
+| v2 31M | **5.50** ± 0.36 | 7.2 | 4.7 | 4.6 | 5.5 | 83% | 0.8% | 2.9% |
+| validation text (control) | | | | | | | **7.3%** | |
+
+- **Judge (Claude, blinded, 10 stories per model):** the 31M model is best (5.5) and the 1.3M v2 model worst (4.2), about
+  4 standard errors apart. Everything in between is within noise at n = 10. Grammar is similar everywhere (6.4-7.2);
+  **consistency and plot separate the models** (consistency 2.9 → 4.7, plot 3.7 → 5.5). The most common failure at
+  every size is identity drift: characters change names mid-story (Sam → Ben → Tom), a turtle becomes a rabbit or "a
+  small bird", and objects change color (a red balloon becomes blue, yellow and purple).
+- **More data helps the tiny model:** the 1.3M model read 8.5× more text scores 4.88 vs 4.20, matching its bpb gain
+  (0.699 → 0.629).
+- **The GPT-2-style 1.86M model judged 5.15**, above v2 3.4M and level with 11M, despite a worse bpb (0.720). Within
+  noise at n = 10, but a reminder that bpb and judged quality are not the same thing.
+- **No copying:** only 0.4-0.9% of the stories' 16-token windows appear in the first 100M training tokens, against 7.3%
+  for real validation stories (TinyStories reuses stock passages; the models remix rather than copy). At 8 tokens the
+  generated text (32-35%) is close to validation text (36%): stock phrases, not memorized stories.
+- **Probes:** 77% → 83% with size. Pronouns were easy for everyone (5/5), cause and effect nearly so (5-6/6); **tracking
+  two objects at once was hardest** (2-4/5): "Lily had a red ball and Tom had a blue kite... The ball was" is right only
+  half the time even at 31M. 30 two-choice questions is coarse: one question is 3.3 points.
+- Diversity is similar across models (distinct-2 0.65-0.69); repetition is low everywhere (1-3%).
+
+Predictions: judge rises with size, consistency and plot separate the models — right. 31M about 7 — wrong (5.5; the
+judge was harsher than I expected). 1.3M with more data "between 1.3M and 3.4M" — it landed level with 3.4M.
+Memorization "a bit more than validation text" — wrong in the good direction: less. Probes rise with size — right;
+counting hardest — wrong (object tracking was). Smaller models repeat more — wrong (31M repeats most, in longer stories).
+
+Lessons:
+- **bpb ranks models well at the extremes but not in the middle.** A 0.12 bpb gap (1.3M → 31M) is a clear quality
+  gap; 0.02-0.05 gaps are invisible to a 10-story judge.
+- **Consistency is the bottleneck at this scale**, not grammar: the models write fluent sentences about characters
+  they forget.
+- **A memorization check needs a control.** 7% raw overlap sounds like copying until real held-out text scores 7.3%.
+- Caveat: one judge (Claude), partial blinding, 10 stories per model. The scores and per-story notes are in
+  `judge_scores.json`; the sheet the judge saw is `judge_sheet.md`.
+
+**Checkpoint 9 done.**

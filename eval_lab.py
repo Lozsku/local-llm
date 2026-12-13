@@ -212,7 +212,7 @@ def sheet(n_prompts=10):
 
 def unblind():
     key = json.load(open(f'{OUT}/judge_key.json'))
-    scores = json.load(open(f'{OUT}/judge_scores.json'))
+    scores = {k: v for k, v in json.load(open(f'{OUT}/judge_scores.json')).items() if not k.startswith('_')}
     dims = ['grammar', 'consistency', 'creativity', 'plot']
     result = {}
     for name in MODELS:

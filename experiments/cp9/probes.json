@@ -1,0 +1,968 @@
+{
+  "GPT-2 style 1.86M": {
+    "accuracy": 0.767,
+    "cause": "5/6",
+    "counting": "3/4",
+    "names": "5/6",
+    "pronouns": "5/5",
+    "tracking": "2/5",
+    "world": "3/4",
+    "details": [
+      {
+        "category": "tracking",
+        "correct": true,
+        "margin": 2.467
+      },
+      {
+        "category": "tracking",
+        "correct": false,
+        "margin": -0.136
+      },
+      {
+        "category": "tracking",
+        "correct": false,
+        "margin": -1.218
+      },
+      {
+        "category": "tracking",
+        "correct": false,
+        "margin": -1.708
+      },
+      {
+        "category": "tracking",
+        "correct": true,
+        "margin": 2.931
+      },
+      {
+        "category": "names",
+        "correct": true,
+        "margin": 1.784
+      },
+      {
+        "category": "names",
+        "correct": true,
+        "margin": 0.484
+      },
+      {
+        "category": "names",
+        "correct": true,
+        "margin": 2.981
+      },
+      {
+        "category": "names",
+        "correct": true,
+        "margin": 2.92
+      },
+      {
+        "category": "names",
+        "correct": false,
+        "margin": -0.53
+      },
+      {
+        "category": "names",
+        "correct": true,
+        "margin": 5.918
+      },
+      {
+        "category": "pronouns",
+        "correct": true,
+        "margin": 3.361
+      },
+      {
+        "category": "pronouns",
+        "correct": true,
+        "margin": 3.514
+      },
+      {
+        "category": "pronouns",
+        "correct": true,
+        "margin": 4.604
+      },
+      {
+        "category": "pronouns",
+        "correct": true,
+        "margin": 5.741
+      },
+      {
+        "category": "pronouns",
+        "correct": true,
+        "margin": 6.303
+      },
+      {
+        "category": "counting",
+        "correct": false,
+        "margin": -1.861
+      },
+      {
+        "category": "counting",
+        "correct": true,
+        "margin": 2.698
+      },
+      {
+        "category": "counting",
+        "correct": true,
+        "margin": 0.279
+      },
+      {
+        "category": "counting",
+        "correct": true,
+        "margin": 0.509
+      },
+      {
+        "category": "cause",
+        "correct": true,
+        "margin": 0.391
+      },
+      {
+        "category": "cause",
+        "correct": true,
+        "margin": 3.395
+      },
+      {
+        "category": "cause",
+        "correct": true,
+        "margin": 8.949
+      },
+      {
+        "category": "cause",
+        "correct": true,
+        "margin": 2.088
+      },
+      {
+        "category": "cause",
+        "correct": true,
+        "margin": 2.744
+      },
+      {
+        "category": "cause",
+        "correct": false,
+        "margin": -0.301
+      },
+      {
+        "category": "world",
+        "correct": true,
+        "margin": 0.414
+      },
+      {
+        "category": "world",
+        "correct": true,
+        "margin": 4.672
+      },
+      {
+        "category": "world",
+        "correct": true,
+        "margin": 2.578
+      },
+      {
+        "category": "world",
+        "correct": false,
+        "margin": -0.53
+      }
+    ]
+  },
+  "v2 1.3M": {
+    "accuracy": 0.767,
+    "cause": "5/6",
+    "counting": "3/4",
+    "names": "3/6",
+    "pronouns": "5/5",
+    "tracking": "4/5",
+    "world": "3/4",
+    "details": [
+      {
+        "category": "tracking",
+        "correct": true,
+        "margin": 2.106
+      },
+      {
+        "category": "tracking",
+        "correct": true,
+        "margin": 0.243
+      },
+      {
+        "category": "tracking",
+        "correct": true,
+        "margin": 0.357
+      },
+      {
+        "category": "tracking",
+        "correct": false,
+        "margin": -1.645
+      },
+      {
+        "category": "tracking",
+        "correct": true,
+        "margin": 3.435
+      },
+      {
+        "category": "names",
+        "correct": false,
+        "margin": -0.128
+      },
+      {
+        "category": "names",
+        "correct": true,
+        "margin": 2.545
+      },
+      {
+        "category": "names",
+        "correct": false,
+        "margin": -1.284
+      },
+      {
+        "category": "names",
+        "correct": true,
+        "margin": 0.668
+      },
+      {
+        "category": "names",
+        "correct": false,
+        "margin": -0.095
+      },
+      {
+        "category": "names",
+        "correct": true,
+        "margin": 2.269
+      },
+      {
+        "category": "pronouns",
+        "correct": true,
+        "margin": 3.459
+      },
+      {
+        "category": "pronouns",
+        "correct": true,
+        "margin": 5.022
+      },
+      {
+        "category": "pronouns",
+        "correct": true,
+        "margin": 2.913
+      },
+      {
+        "category": "pronouns",
+        "correct": true,
+        "margin": 5.645
+      },
+      {
+        "category": "pronouns",
+        "correct": true,
+        "margin": 9.089
+      },
+      {
+        "category": "counting",
+        "correct": false,
+        "margin": -1.008
+      },
+      {
+        "category": "counting",
+        "correct": true,
+        "margin": 0.81
+      },
+      {
+        "category": "counting",
+        "correct": true,
+        "margin": 0.723
+      },
+      {
+        "category": "counting",
+        "correct": true,
+        "margin": 1.004
+      },
+      {
+        "category": "cause",
+        "correct": true,
+        "margin": 3.307
+      },
+      {
+        "category": "cause",
+        "correct": true,
+        "margin": 5.071
+      },
+      {
+        "category": "cause",
+        "correct": true,
+        "margin": 5.054
+      },
+      {
+        "category": "cause",
+        "correct": true,
+        "margin": 5.823
+      },
+      {
+        "category": "cause",
+        "correct": true,
+        "margin": 3.847
+      },
+      {
+        "category": "cause",
+        "correct": false,
+        "margin": -0.481
+      },
+      {
+        "category": "world",
+        "correct": true,
+        "margin": 0.62
+      },
+      {
+        "category": "world",
+        "correct": true,
+        "margin": 0.956
+      },
+      {
+        "category": "world",
+        "correct": true,
+        "margin": 1.3
+      },
+      {
+        "category": "world",
+        "correct": false,
+        "margin": -0.92
+      }
+    ]
+  },
+  "v2 1.3M, 8.5x data": {
+    "accuracy": 0.767,
+    "cause": "5/6",
+    "counting": "2/4",
+    "names": "4/6",
+    "pronouns": "5/5",
+    "tracking": "3/5",
+    "world": "4/4",
+    "details": [
+      {
+        "category": "tracking",
+        "correct": true,
+        "margin": 2.155
+      },
+      {
+        "category": "tracking",
+        "correct": true,
+        "margin": 0.267
+      },
+      {
+        "category": "tracking",
+        "correct": false,
+        "margin": -0.908
+      },
+      {
+        "category": "tracking",
+        "correct": false,
+        "margin": -0.969
+      },
+      {
+        "category": "tracking",
+        "correct": true,
+        "margin": 2.531
+      },
+      {
+        "category": "names",
+        "correct": false,
+        "margin": -0.195
+      },
+      {
+        "category": "names",
+        "correct": true,
+        "margin": 2.128
+      },
+      {
+        "category": "names",
+        "correct": true,
+        "margin": 7.733
+      },
+      {
+        "category": "names",
+        "correct": true,
+        "margin": 4.24
+      },
+      {
+        "category": "names",
+        "correct": false,
+        "margin": -0.435
+      },
+      {
+        "category": "names",
+        "correct": true,
+        "margin": 5.511
+      },
+      {
+        "category": "pronouns",
+        "correct": true,
+        "margin": 2.778
+      },
+      {
+        "category": "pronouns",
+        "correct": true,
+        "margin": 5.14
+      },
+      {
+        "category": "pronouns",
+        "correct": true,
+        "margin": 6.511
+      },
+      {
+        "category": "pronouns",
+        "correct": true,
+        "margin": 5.586
+      },
+      {
+        "category": "pronouns",
+        "correct": true,
+        "margin": 11.277
+      },
+      {
+        "category": "counting",
+        "correct": false,
+        "margin": -2.835
+      },
+      {
+        "category": "counting",
+        "correct": true,
+        "margin": 2.014
+      },
+      {
+        "category": "counting",
+        "correct": true,
+        "margin": 0.485
+      },
+      {
+        "category": "counting",
+        "correct": false,
+        "margin": -2.266
+      },
+      {
+        "category": "cause",
+        "correct": true,
+        "margin": 1.425
+      },
+      {
+        "category": "cause",
+        "correct": true,
+        "margin": 5.241
+      },
+      {
+        "category": "cause",
+        "correct": true,
+        "margin": 4.475
+      },
+      {
+        "category": "cause",
+        "correct": true,
+        "margin": 4.811
+      },
+      {
+        "category": "cause",
+        "correct": true,
+        "margin": 6.53
+      },
+      {
+        "category": "cause",
+        "correct": false,
+        "margin": -0.495
+      },
+      {
+        "category": "world",
+        "correct": true,
+        "margin": 0.127
+      },
+      {
+        "category": "world",
+        "correct": true,
+        "margin": 2.051
+      },
+      {
+        "category": "world",
+        "correct": true,
+        "margin": 3.253
+      },
+      {
+        "category": "world",
+        "correct": true,
+        "margin": 0.976
+      }
+    ]
+  },
+  "v2 3.4M": {
+    "accuracy": 0.8,
+    "cause": "6/6",
+    "counting": "3/4",
+    "names": "5/6",
+    "pronouns": "5/5",
+    "tracking": "2/5",
+    "world": "3/4",
+    "details": [
+      {
+        "category": "tracking",
+        "correct": true,
+        "margin": 1.676
+      },
+      {
+        "category": "tracking",
+        "correct": false,
+        "margin": -0.278
+      },
+      {
+        "category": "tracking",
+        "correct": false,
+        "margin": -0.872
+      },
+      {
+        "category": "tracking",
+        "correct": false,
+        "margin": -2.857
+      },
+      {
+        "category": "tracking",
+        "correct": true,
+        "margin": 3.046
+      },
+      {
+        "category": "names",
+        "correct": false,
+        "margin": -1.336
+      },
+      {
+        "category": "names",
+        "correct": true,
+        "margin": 1.012
+      },
+      {
+        "category": "names",
+        "correct": true,
+        "margin": 10.019
+      },
+      {
+        "category": "names",
+        "correct": true,
+        "margin": 5.193
+      },
+      {
+        "category": "names",
+        "correct": true,
+        "margin": 1.336
+      },
+      {
+        "category": "names",
+        "correct": true,
+        "margin": 5.422
+      },
+      {
+        "category": "pronouns",
+        "correct": true,
+        "margin": 5.901
+      },
+      {
+        "category": "pronouns",
+        "correct": true,
+        "margin": 6.347
+      },
+      {
+        "category": "pronouns",
+        "correct": true,
+        "margin": 6.325
+      },
+      {
+        "category": "pronouns",
+        "correct": true,
+        "margin": 5.765
+      },
+      {
+        "category": "pronouns",
+        "correct": true,
+        "margin": 11.289
+      },
+      {
+        "category": "counting",
+        "correct": false,
+        "margin": -2.407
+      },
+      {
+        "category": "counting",
+        "correct": true,
+        "margin": 3.461
+      },
+      {
+        "category": "counting",
+        "correct": true,
+        "margin": 0.873
+      },
+      {
+        "category": "counting",
+        "correct": true,
+        "margin": 1.764
+      },
+      {
+        "category": "cause",
+        "correct": true,
+        "margin": 3.01
+      },
+      {
+        "category": "cause",
+        "correct": true,
+        "margin": 3.627
+      },
+      {
+        "category": "cause",
+        "correct": true,
+        "margin": 9.549
+      },
+      {
+        "category": "cause",
+        "correct": true,
+        "margin": 5.038
+      },
+      {
+        "category": "cause",
+        "correct": true,
+        "margin": 4.608
+      },
+      {
+        "category": "cause",
+        "correct": true,
+        "margin": 3.219
+      },
+      {
+        "category": "world",
+        "correct": true,
+        "margin": 0.354
+      },
+      {
+        "category": "world",
+        "correct": true,
+        "margin": 3.417
+      },
+      {
+        "category": "world",
+        "correct": true,
+        "margin": 1.867
+      },
+      {
+        "category": "world",
+        "correct": false,
+        "margin": -0.25
+      }
+    ]
+  },
+  "v2 11M": {
+    "accuracy": 0.833,
+    "cause": "6/6",
+    "counting": "3/4",
+    "names": "6/6",
+    "pronouns": "5/5",
+    "tracking": "2/5",
+    "world": "3/4",
+    "details": [
+      {
+        "category": "tracking",
+        "correct": true,
+        "margin": 1.47
+      },
+      {
+        "category": "tracking",
+        "correct": false,
+        "margin": -0.793
+      },
+      {
+        "category": "tracking",
+        "correct": false,
+        "margin": -0.907
+      },
+      {
+        "category": "tracking",
+        "correct": false,
+        "margin": -2.249
+      },
+      {
+        "category": "tracking",
+        "correct": true,
+        "margin": 1.823
+      },
+      {
+        "category": "names",
+        "correct": true,
+        "margin": 0.685
+      },
+      {
+        "category": "names",
+        "correct": true,
+        "margin": 1.041
+      },
+      {
+        "category": "names",
+        "correct": true,
+        "margin": 8.854
+      },
+      {
+        "category": "names",
+        "correct": true,
+        "margin": 5.699
+      },
+      {
+        "category": "names",
+        "correct": true,
+        "margin": 1.917
+      },
+      {
+        "category": "names",
+        "correct": true,
+        "margin": 6.103
+      },
+      {
+        "category": "pronouns",
+        "correct": true,
+        "margin": 5.095
+      },
+      {
+        "category": "pronouns",
+        "correct": true,
+        "margin": 4.773
+      },
+      {
+        "category": "pronouns",
+        "correct": true,
+        "margin": 5.589
+      },
+      {
+        "category": "pronouns",
+        "correct": true,
+        "margin": 5.579
+      },
+      {
+        "category": "pronouns",
+        "correct": true,
+        "margin": 12.853
+      },
+      {
+        "category": "counting",
+        "correct": false,
+        "margin": -3.284
+      },
+      {
+        "category": "counting",
+        "correct": true,
+        "margin": 4.19
+      },
+      {
+        "category": "counting",
+        "correct": true,
+        "margin": 1.385
+      },
+      {
+        "category": "counting",
+        "correct": true,
+        "margin": 1.869
+      },
+      {
+        "category": "cause",
+        "correct": true,
+        "margin": 1.67
+      },
+      {
+        "category": "cause",
+        "correct": true,
+        "margin": 4.795
+      },
+      {
+        "category": "cause",
+        "correct": true,
+        "margin": 6.665
+      },
+      {
+        "category": "cause",
+        "correct": true,
+        "margin": 4.819
+      },
+      {
+        "category": "cause",
+        "correct": true,
+        "margin": 5.336
+      },
+      {
+        "category": "cause",
+        "correct": true,
+        "margin": 0.281
+      },
+      {
+        "category": "world",
+        "correct": false,
+        "margin": -2.154
+      },
+      {
+        "category": "world",
+        "correct": true,
+        "margin": 3.394
+      },
+      {
+        "category": "world",
+        "correct": true,
+        "margin": 3.011
+      },
+      {
+        "category": "world",
+        "correct": true,
+        "margin": 2.592
+      }
+    ]
+  },
+  "v2 31M": {
+    "accuracy": 0.833,
+    "cause": "6/6",
+    "counting": "3/4",
+    "names": "4/6",
+    "pronouns": "5/5",
+    "tracking": "3/5",
+    "world": "4/4",
+    "details": [
+      {
+        "category": "tracking",
+        "correct": true,
+        "margin": 2.723
+      },
+      {
+        "category": "tracking",
+        "correct": true,
+        "margin": 0.823
+      },
+      {
+        "category": "tracking",
+        "correct": false,
+        "margin": -0.073
+      },
+      {
+        "category": "tracking",
+        "correct": false,
+        "margin": -0.57
+      },
+      {
+        "category": "tracking",
+        "correct": true,
+        "margin": 1.968
+      },
+      {
+        "category": "names",
+        "correct": true,
+        "margin": 1.418
+      },
+      {
+        "category": "names",
+        "correct": false,
+        "margin": -0.595
+      },
+      {
+        "category": "names",
+        "correct": true,
+        "margin": 0.59
+      },
+      {
+        "category": "names",
+        "correct": true,
+        "margin": 8.067
+      },
+      {
+        "category": "names",
+        "correct": false,
+        "margin": -0.191
+      },
+      {
+        "category": "names",
+        "correct": true,
+        "margin": 7.532
+      },
+      {
+        "category": "pronouns",
+        "correct": true,
+        "margin": 4.162
+      },
+      {
+        "category": "pronouns",
+        "correct": true,
+        "margin": 4.986
+      },
+      {
+        "category": "pronouns",
+        "correct": true,
+        "margin": 7.049
+      },
+      {
+        "category": "pronouns",
+        "correct": true,
+        "margin": 3.514
+      },
+      {
+        "category": "pronouns",
+        "correct": true,
+        "margin": 11.309
+      },
+      {
+        "category": "counting",
+        "correct": false,
+        "margin": -3.249
+      },
+      {
+        "category": "counting",
+        "correct": true,
+        "margin": 1.851
+      },
+      {
+        "category": "counting",
+        "correct": true,
+        "margin": 1.354
+      },
+      {
+        "category": "counting",
+        "correct": true,
+        "margin": 0.281
+      },
+      {
+        "category": "cause",
+        "correct": true,
+        "margin": 3.746
+      },
+      {
+        "category": "cause",
+        "correct": true,
+        "margin": 6.384
+      },
+      {
+        "category": "cause",
+        "correct": true,
+        "margin": 5.683
+      },
+      {
+        "category": "cause",
+        "correct": true,
+        "margin": 3.887
+      },
+      {
+        "category": "cause",
+        "correct": true,
+        "margin": 6.675
+      },
+      {
+        "category": "cause",
+        "correct": true,
+        "margin": 1.703
+      },
+      {
+        "category": "world",
+        "correct": true,
+        "margin": 1.195
+      },
+      {
+        "category": "world",
+        "correct": true,
+        "margin": 4.686
+      },
+      {
+        "category": "world",
+        "correct": true,
+        "margin": 3.337
+      },
+      {
+        "category": "world",
+        "correct": true,
+        "margin": 0.089
+      }
+    ]
+  }
+}

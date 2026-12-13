@@ -1,0 +1,44 @@
+{
+  "GPT-2 style 1.86M": {
+    "grammar": 7.1,
+    "consistency": 3.9,
+    "creativity": 4.8,
+    "plot": 4.8,
+    "average": 5.15
+  },
+  "v2 1.3M": {
+    "grammar": 6.4,
+    "consistency": 2.9,
+    "creativity": 3.8,
+    "plot": 3.7,
+    "average": 4.2
+  },
+  "v2 1.3M, 8.5x data": {
+    "grammar": 7.1,
+    "consistency": 3.7,
+    "creativity": 4.5,
+    "plot": 4.2,
+    "average": 4.88
+  },
+  "v2 3.4M": {
+    "grammar": 6.8,
+    "consistency": 3.8,
+    "creativity": 4.1,
+    "plot": 4.1,
+    "average": 4.7
+  },
+  "v2 11M": {
+    "grammar": 6.9,
+    "consistency": 4.5,
+    "creativity": 4.0,
+    "plot": 4.4,
+    "average": 4.95
+  },
+  "v2 31M": {
+    "grammar": 7.2,
+    "consistency": 4.7,
+    "creativity": 4.6,
+    "plot": 5.5,
+    "average": 5.5
+  }
+}
