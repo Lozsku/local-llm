@@ -24,6 +24,7 @@ import mlx.nn as nn
 import mlx.optimizers as optim
 from mlx.utils import tree_map_with_path, tree_flatten
 from bpe import Tokenizer
+from model_mlx import GPT, Config
 
 # -----------------------------------------------------------------------------
 # settings (the same names as train.py)
@@ -76,101 +77,11 @@ for arg in sys.argv[1:]:
         exec(open(arg).read())
 settings = {k: globals()[k] for k in setting_names if k in globals()}
 assert optimizer_name in ('adamw', 'lion', 'muon') and schedule in ('cosine', 'constant', 'wsd')
-assert pos_enc in ('learned', 'rope', 'alibi', 'none') and norm in ('layernorm', 'rmsnorm') and mlp in ('gelu', 'swiglu')
-n_kv_head = n_kv_head or n_head
-assert n_embd % n_head == 0 and n_head % n_kv_head == 0
-head_size = n_embd // n_head
 # -----------------------------------------------------------------------------
 
 
-def Norm(dims=n_embd):
-    return nn.RMSNorm(dims) if norm == 'rmsnorm' else nn.LayerNorm(dims, bias=bias)
-
-
-def alibi_mask():
-    """ALiBi: no position vectors; each head subtracts slope * distance from its attention scores."""
-    slopes = mx.array([2 ** (-8 * (h + 1) / n_head) for h in range(n_head)])
-    dist = mx.arange(block_size)[:, None] - mx.arange(block_size)[None, :]  # how far back each key is
-    return mx.where(dist >= 0, -slopes[:, None, None] * dist, -mx.inf)     # -inf: no looking ahead
-
-
-class Attention(nn.Module):
-    def __init__(self):
-        super().__init__()
-        self.qkv = nn.Linear(n_embd, (n_head + 2 * n_kv_head) * head_size, bias=bias)
-        self.proj = nn.Linear(n_embd, n_embd, bias=bias)
-        if qk_norm:
-            self.q_ln, self.k_ln = nn.RMSNorm(head_size), nn.RMSNorm(head_size)
-        if pos_enc == 'rope':
-            self.rope = nn.RoPE(head_size)
-        if pos_enc == 'alibi':
-            self._alibi = alibi_mask()  # starts with _ so it isn't a parameter
-
-    def __call__(self, x):
-        B, T, C = x.shape
-        q, k, v = mx.split(self.qkv(x), [n_head * head_size, (n_head + n_kv_head) * head_size], axis=-1)
-        q = q.reshape(B, T, n_head, head_size).transpose(0, 2, 1, 3)
-        k, v = [a.reshape(B, T, n_kv_head, head_size).transpose(0, 2, 1, 3) for a in (k, v)]
-        if qk_norm:
-            q, k = self.q_ln(q), self.k_ln(k)
-        if pos_enc == 'rope':
-            q, k = self.rope(q), self.rope(k)
-        mask = self._alibi[:, :T, :T] if pos_enc == 'alibi' else 'causal'
-        y = mx.fast.scaled_dot_product_attention(q, k, v, scale=head_size ** -0.5, mask=mask)  # GQA built in
-        return self.proj(y.transpose(0, 2, 1, 3).reshape(B, T, C))
-
-
-class Block(nn.Module):
-    def __init__(self):
-        super().__init__()
-        self.ln1, self.ln2 = Norm(), Norm()
-        self.attn = Attention()
-        # SwiGLU has 3 matrices, so 8/3 * n_embd keeps the size; rounded up to a multiple of 8 (341 ran 20% slower)
-        hidden = (int(8 * n_embd / 3) + 7) // 8 * 8 if mlp == 'swiglu' else 4 * n_embd
-        self.fc = nn.Linear(n_embd, 2 * hidden if mlp == 'swiglu' else hidden, bias=bias)
-        self.fc_proj = nn.Linear(hidden, n_embd, bias=bias)
-        self.drop = nn.Dropout(dropout)
-
-    def ff(self, x):
-        h = self.fc(x)
-        if mlp == 'swiglu':
-            gate, h = mx.split(h, 2, axis=-1)
-            h = nn.silu(gate) * h
-        else:
-            h = nn.gelu(h)
-        return self.drop(self.fc_proj(h))
-
-    def __call__(self, x):
-        if norm_first:
-            x = x + self.attn(self.ln1(x))
-            return x + self.ff(self.ln2(x))
-        x = self.ln1(x + self.attn(x))
-        return self.ln2(x + self.ff(x))
-
-
-class GPT(nn.Module):
-    def __init__(self, vocab_size):
-        super().__init__()
-        self.tok_emb = nn.Embedding(vocab_size, n_embd)
-        if pos_enc == 'learned':
-            self.pos_emb = nn.Embedding(block_size, n_embd)
-        self.blocks = [Block() for _ in range(n_layer)]
-        self.ln_f = Norm()
-        if not tie_embeddings:
-            self.lm_head = nn.Linear(n_embd, vocab_size, bias=False)
-
-    def __call__(self, idx):
-        x = self.tok_emb(idx)
-        if pos_enc == 'learned':
-            x = x + self.pos_emb(mx.arange(idx.shape[1]))
-        for block in self.blocks:
-            x = block(x)
-        x = self.ln_f(x)
-        return self.tok_emb.as_linear(x) if tie_embeddings else self.lm_head(x)
-
-
 def loss_fn(model, x, y):
-    return nn.losses.cross_entropy(model(x).astype(mx.float32), y, reduction='mean')
+    return nn.losses.cross_entropy(model(x)[0].astype(mx.float32), y, reduction='mean')
 
 
 mx.random.seed(seed)
@@ -242,7 +153,7 @@ def get_lr(it):
     return min_lr + 0.5 * (1 + math.cos(math.pi * progress)) * (learning_rate - min_lr)
 
 
-model = GPT(vocab_size)
+model = GPT(Config.from_settings(settings, vocab_size=vocab_size))
 
 
 def init(path, p):
@@ -333,7 +244,7 @@ model.train(False)
 idx = mx.array([encode(start)])
 mx.random.seed(42)
 for _ in range(500):
-    logits = model(idx[:, -block_size:])[:, -1, :] / 0.8
+    logits = model(idx[:, -block_size:])[0][:, -1, :] / 0.8
     idx = mx.concatenate([idx, mx.random.categorical(logits)[:, None]], axis=1)
 text = decode(idx[0].tolist())
 open(os.path.join(out_dir, 'samples.txt'), 'w').write(text)
