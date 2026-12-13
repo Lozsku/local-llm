@@ -44,6 +44,16 @@ uv run generate.py experiments/cp7-size-31M "Once upon a time" --min_p=0.1 --tem
 uv run serve.py                                            # Tiny Storyteller at http://127.0.0.1:8000
 ```
 
+### Tiny Storyteller
+
+`uv run serve.py` opens a local page where the model writes a story word by word as it generates. Pick a storyteller
+size (1.3M, 3.4M or 31M parameters), set the creativity and length, and turn on **Show how sure it was** to shade each
+word by the probability the model gave it (amber: unsure, coral: a long shot).
+
+<p align="center">
+  <img src="docs/media/storyteller.png" alt="Tiny Storyteller: the 31M model writing a story about Mia and a shiny key, with unsure words shaded amber and long shots coral" width="80%">
+</p>
+
 ## The code
 
 | File | What it does |

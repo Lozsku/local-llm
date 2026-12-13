@@ -154,8 +154,8 @@ details input[type=number]{width:80px;background:var(--card);color:var(--ink);bo
 .caret{display:inline-block;width:2px;height:1.1em;background:var(--gold);vertical-align:-3px;margin-left:2px;animation:blink 1s steps(1) infinite}
 @keyframes blink{50%{opacity:0}}
 .empty{color:var(--ink3);font:italic 18px var(--story)}
-.sure .w.m{background:rgba(242,193,78,.18);border-radius:3px}
-.sure .w.l{background:rgba(240,138,93,.32);border-radius:3px}
+.sure .w.unsure{background:rgba(242,193,78,.18);border-radius:3px}
+.sure .w.longshot{background:rgba(240,138,93,.32);border-radius:3px}
 .legend{display:none;gap:14px;font-size:12px;color:var(--ink3);margin-top:14px;flex-wrap:wrap}
 .sure~.legend{display:flex}
 .legend i{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-2px;margin-right:5px}
@@ -234,7 +234,7 @@ $('go').onclick=()=>{
   if(d.error){finish('Error: '+d.error);return}
   if(d.done){finish(`Done · ${d.tokens} tokens in ${d.seconds}s · ${Math.round(d.tokens/Math.max(d.seconds,0.01))} tokens/s`);return}
   if(!words)t0=performance.now();words++;
-  const w=document.createElement('span');w.className='w '+(d.p<0.05?'l':d.p<0.3?'m':'h');w.textContent=d.t;
+  const w=document.createElement('span');w.className='w '+(d.p<0.05?'longshot':d.p<0.3?'unsure':'sure');w.textContent=d.t;
   w.title=Math.round(d.p*100)+'% likely';out.insertBefore(w,caret);
   status(`Writing… ${words} tokens · ${Math.round(words/((performance.now()-t0)/1000+1e-3))} tokens/s`,true)};
  es.onerror=()=>{if(es)finish(words?'Stopped':'Could not reach the storyteller')}};
@@ -242,6 +242,12 @@ $('stop').onclick=()=>finish('Stopped');
 $('copy').onclick=async()=>{const t=$('out').innerText;try{await navigator.clipboard.writeText(t);$('copy').textContent='Copied'}catch(e){}
  setTimeout(()=>$('copy').textContent='Copy',1500)};
 $('prompt').addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.metaKey||e.ctrlKey))$('go').click()});
+// optional URL settings, e.g. /?model=big&sure=1&go=1 (starts writing on load)
+const u=new URLSearchParams(location.search);
+if(u.get('prompt'))$('prompt').value=u.get('prompt');
+if(u.get('model'))document.querySelector(`#size button[data-k="${u.get('model')}"]`)?.click();
+if(u.get('sure')==='1'){$('sure').checked=true;$('sure').onchange()}
+if(u.get('go')==='1')$('go').click();
 </script></body></html>"""
 
 
