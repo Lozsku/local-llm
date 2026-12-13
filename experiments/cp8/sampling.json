@@ -1,0 +1,92 @@
+{
+  "greedy": {
+    "distinct_2": 0.039,
+    "repetition": 0.136,
+    "judge_bpb": 0.223,
+    "examples": [
+      "Once upon a time, there was a little girl named Lily. She had a toy box with many toys. One day, she found a new toy in her toy box. It was a small, round, and round, and round. Lily was very happy.\nLily wanted to play with the toy all day. She tried to fit the toy in her toy box, but it was too big. She tried to fit the toy in her toy box, but it was too big. Lily felt sad.\nThen, Lily had an idea. She found a big, round ball and put it in her toy box. She pushed the",
+      "Once upon a time, there was a little girl named Lily. She had a toy box with many toys. One day, she found a new toy in her toy box. It was a small, round, and round, and round. Lily was very happy.\nLily wanted to play with the toy all day. She tried to fit the toy in her toy box, but it was too big. She tried to fit the toy in her toy box, but it was too big. Lily felt sad.\nThen, Lily had an idea. She found a big, round ball and put it in her toy box. She pushed the"
+    ]
+  },
+  "temp 0.5": {
+    "distinct_2": 0.539,
+    "repetition": 0.009,
+    "judge_bpb": 0.248,
+    "examples": [
+      "Once upon a time, there was a little girl named Lily. She had a favorite toy, a big, soft bear named Mr. Bear. Mr. Bear was very good at finding things. Lily loved to play with Mr. Bear all day.\nOne day, Lily and Mr. Bear went to the park. They saw a big tree with a hole in it. Lily said, \"Mr. Bear, do you want to see what's inside?\" Mr. Bear said, \"Yes, I want to see what's inside.\"\nLily went to the hole and found a small, shiny key. She was very happy and said",
+      "Once upon a time, there was a little girl named Lily. She loved to play with her toys and eat yummy food. One day, Lily found a big, red apple on the floor. She picked it up and took a big bite.\nAs she ate the apple, she heard a sound. It was a tiny, talking bird! The bird said, \"Hello, Lily! I am a magic bird. I can help you find food.\" Lily was very surprised.\nThe magic bird told Lily that she was a magic bird who could make her wishes come true. Lily wished for more food and more fun days. The magic"
+    ]
+  },
+  "temp 0.8": {
+    "distinct_2": 0.641,
+    "repetition": 0.016,
+    "judge_bpb": 0.349,
+    "examples": [
+      "Once upon a time, there was a big scale. It was very useful. It could measure very well. The scale was very useful. It could measure to see what was at the top.\nOne day, the uncomfortable scale saw a little girl. The little girl was sad. She could not measure the heavy scale. The scale wanted to help her. So, it used its speed to measure the heavy scale. The girl was very happy.\nThe little girl played on the scale and measured. When she finished, she gave the heavy scale a big hug. The little girl and the scale became good friends. And they",
+      "Once upon a time, there was a little boy named Tim. Tim loved to play with his toy car. He would push it up and down the hills. One day, Tim could not find his toy car. He looked everywhere and looked everywhere.\nTim was very sad. He did not know where to look. He saw his dog, Max, and asked, \"Max, where is my toy car?\" Max looked around and saw his toy car under the leaves. Max was very happy to look for his toy car.\nThen, Max saw his toy car under the leaves. He picked it up with his muscles."
+    ]
+  },
+  "temp 1.0": {
+    "distinct_2": 0.714,
+    "repetition": 0.001,
+    "judge_bpb": 0.637,
+    "examples": [
+      "Once upon a time, there was a big scale. It was very useful. It knew it was important to weigh its friend, Sam the turtle. Sam was not sure when it got to weigh Sam first. He would uncomfortable that the scale would not win. He thought, \"I think I can put the scale inside my home.\"\nOne day, a strong wind came. It blew the scale out of the toy! Sam was very happy. He pulled the heavy scale on Sam's waist. Now, Sam and Tom were best friends. They played together in the park every day.\n<|endoftext|>\nOnce upon a time",
+      "Once upon a time, there was a little boy named Tim. Tim loved to play with his toy car. He was very careless when he buried his car. One day, he could not find it. Tim was very sad.\nTim went to his ancient tree to look for the big red car. He saw a red car near the tree. Tim was excited and wanted to play with the car. He went close to the car and asked, \"Is this your car?\" \nThe car needed the car. Tim tried to use his mind, but the car's motor moved extra slowly on top of the car's"
+    ]
+  },
+  "temp 1.2": {
+    "distinct_2": 0.816,
+    "repetition": 0.003,
+    "judge_bpb": 1.068,
+    "examples": [
+      "Once upon a time, there was a big scale. It was very useful. It knew it was also better than its friend, Sam the turtle. Sam saw the scale and said, \"Wow, give this scale clear!\"\nOne day, Sam the turtle ran into the big,\" said the scale. Sam followed inside. It was time to go up. But the scale started to speed. It went up and down a hill. When Sam got to the top, it turned to an inch quarrel.\nSam andAnt began to quarrel. Sam wanted to win, but he left the scale in the icy playroom. The",
+      "Once upon a time, there was a little boy named Tim. Tim loved to play with his toy car. He was very careless as he buried the glue on his toys before going to the laundry on the floor.\nAs Tim was picking up the pieces, a small mouse followed him through the door. Spot saw the provors and wanted to join the help. He put his toy car back where they found ice! Inside the house, there was a big X. Tim needed the help of the family.\nTim was happy and started to help new friends. He helped other kids in the house. His"
+    ]
+  },
+  "top-k 40": {
+    "distinct_2": 0.687,
+    "repetition": 0.003,
+    "judge_bpb": 0.502,
+    "examples": [
+      "Once upon a time, there was a big dog named Max. Max had a shiny, smooth fur. He loved to run and play all day.\nOne day, the sky turned dark, and it started to rain. Max saw a small, sad cat sitting under a big tree. The cat was wet from the rain, and Max wanted to help.\nMax thought of a plan. He ran up the tree and got the cat. He brought the cat down to get the wet fur. The cat was surprised and happy. The cat was safe and not rain anymore. Max, the bird, and the cat became friends, and",
+      "Once upon a time, there was a little boy named Tim. Tim loved to play with his toy car. He was very careless when he played with it. One day, Tim was playing with his car outside when he saw a big, red ball.\n\"Look, Mom!\" said Tim. \"I found a ball!\" Mom smiled and said, \"It looks fun!\"\nBut then, Tim saw a big, terrible dog. The dog was barking at him. Tim was scared! He tried to stop the dog, but the dog was too strong. Tim's dog ran away. Tim was sad and went home.\n<|"
+    ]
+  },
+  "top-p 0.9": {
+    "distinct_2": 0.658,
+    "repetition": 0.013,
+    "judge_bpb": 0.391,
+    "examples": [
+      "Once upon a time, there was a big scale. It was very useful. It could measure very well. The scale was very useful. It could measure anything it wanted.\nOne day, a little boy came to the scale. He wanted to use the scale. He put it in his bag. He looked inside the box. It was not heavy. It was very useful. The little boy was happy with his new toy.\nBut the little boy wanted to play with the scale. He took it out of his bag. The scale was heavy. It could not weigh the little boy. The little boy was sad. The scale",
+      "Once upon a time, there was a little boy named Tim. Tim loved to play with his toy car. He played with it every day, making it go fast and slow.\nOne day, Tim wanted to change his toy car with a big zip. He thought it would make the car go fast and slow. Tim put his toy car next to his toy car and smiled.\nTim put his toy car next to his toy car. The car went zoom and zoom, zoom and slow. Tim was so happy. He knew his toy car was special and could drive fast. Tim went home with his toy car and his toy car"
+    ]
+  },
+  "min-p 0.1": {
+    "distinct_2": 0.628,
+    "repetition": 0.007,
+    "judge_bpb": 0.311,
+    "examples": [
+      "Once upon a time, there was a big dog named Max. Max had a favorite toy. He was a very flexible dog. He could bend and twist in many ways. Max loved to play with his ball every day.\nOne day, Max and his friend, a little girl named Lily, went to the park to play. Max was very fast and Lily was a little bit scared. Max said, \"I want to play, Lily!\" Lily smiled and said, \"Okay, Max. Let's play!\"\nThey played with the ball all day. They threw the ball and ran in the grass. They had a lot",
+      "Once upon a time, there was a little boy named Tim. Tim loved to play with his toy car. He would push it up and down the hills. One day, Tim felt nervous because he wanted to go to the park with his mom and dad.\nAt the park, Tim saw a big red car. He was very happy. Tim wanted to push the car, but it was too big. He tried to push the car, but it was too big. Tim felt sad.\nThen, a nice boy came up to Tim. The boy said, \"Don't be nervous. I can help you.\" Tim was"
+    ]
+  },
+  "greedy + rep 1.3": {
+    "distinct_2": 0.048,
+    "repetition": 0.0,
+    "judge_bpb": 0.49,
+    "examples": [
+      "Once upon a time, there was an old man who lived in the woods. He had a big house and many friends. One day he decided to go for a walk with his family. As they walked along the path, they saw something strange - it was a little bird! The old man asked the bird what it was doing here.\nThe bird replied, \"I'm looking at this tree.\" \nThe old man said, \"That's very nice of you, but I don't know how to get back home\". \nSo the old man told the bird, \"If we take care of our things, then we",
+      "Once upon a time, there was an old man who lived in the woods. He had a big house and many friends. One day he decided to go for a walk with his family. As they walked along the path, they saw something strange - it was a little bird! The old man asked the bird what it was doing here.\nThe bird replied, \"I'm looking at this tree.\" \nThe old man said, \"That's very nice of you, but I don't know how to get back home\". \nSo the old man told the bird, \"If we take care of our things, then we"
+    ]
+  },
+  "temp 0.8 + rep 1.3": {
+    "distinct_2": 0.766,
+    "repetition": 0.0,
+    "judge_bpb": 0.645,
+    "examples": [
+      "Once upon a time, there was a big scale. It was very useful for making things smooth and fun to see at night. The scale was all alone because it wanted the best thing in life.\nOne day, an amazing fish saw that the scale was so good. He swam up to his tummy and said \"Hello!\" But as he got close enough, something unexpected happened! The shiny scale turned into a magic wand! Now, he could make any wishes come true on everything inside their tiny size. And even though Tom couldn't believe how heavy the glowing rock had grown, they would always be friends forever.\n<|endoftext",
+      "Once upon a time, there was a little boy named Tim. He loved to play with his toy car. One day, he decided to bury something in the dirt near his house, so no one could find it.\nTim dug and dug until he found a hidden box under the big tree. When he opened it, a tiny fairy appeared! The fairy said, \"Thank you for finding my home. I heard that your letters will make me happy.\"\nThe next day, Amy saw her friend Tom playing by himself. She wanted him to see her picture because he did not want her to be sad or lost. So"
+    ]
+  }
+}

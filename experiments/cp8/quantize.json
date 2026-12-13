@@ -1,0 +1,74 @@
+{
+  "31M fp32": {
+    "val_bpb": 0.5808,
+    "mb": 123.3,
+    "tokens_per_s": 151,
+    "share_quantized": 0.0
+  },
+  "31M bf16": {
+    "val_bpb": 0.5809,
+    "mb": 61.7,
+    "tokens_per_s": 183,
+    "share_quantized": 0.0
+  },
+  "31M 8": {
+    "val_bpb": 0.5809,
+    "mb": 53.3,
+    "tokens_per_s": 176,
+    "share_quantized": 0.79
+  },
+  "31M 4": {
+    "val_bpb": 0.5839,
+    "mb": 41.1,
+    "tokens_per_s": 269,
+    "share_quantized": 0.79
+  },
+  "3.4M fp32": {
+    "val_bpb": 0.5935,
+    "mb": 13.8,
+    "tokens_per_s": 482,
+    "share_quantized": 0.0
+  },
+  "3.4M bf16": {
+    "val_bpb": 0.5936,
+    "mb": 6.9,
+    "tokens_per_s": 467,
+    "share_quantized": 0.0
+  },
+  "3.4M 8": {
+    "val_bpb": 0.5936,
+    "mb": 3.9,
+    "tokens_per_s": 532,
+    "share_quantized": 1.0
+  },
+  "3.4M 4": {
+    "val_bpb": 0.6068,
+    "mb": 2.2,
+    "tokens_per_s": 427,
+    "share_quantized": 1.0
+  },
+  "1.3M fp32": {
+    "val_bpb": 0.6987,
+    "mb": 5.3,
+    "tokens_per_s": 589,
+    "share_quantized": 0.0
+  },
+  "1.3M bf16": {
+    "val_bpb": 0.6988,
+    "mb": 2.6,
+    "tokens_per_s": 522,
+    "share_quantized": 0.0
+  },
+  "1.3M 8": {
+    "val_bpb": 0.6988,
+    "mb": 2.0,
+    "tokens_per_s": 615,
+    "share_quantized": 0.87
+  },
+  "1.3M 4": {
+    "val_bpb": 0.7142,
+    "mb": 1.4,
+    "tokens_per_s": 611,
+    "share_quantized": 0.87
+  }
+}

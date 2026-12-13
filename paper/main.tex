@@ -1,0 +1,745 @@
+\documentclass[11pt]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{newtxtext,newtxmath}
+\usepackage[margin=1in]{geometry}
+\usepackage{microtype}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{amsmath}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,fit,backgrounds,calc}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage[font=small,labelfont=bf,skip=4pt]{caption}
+\usepackage{enumitem}
+\usepackage{pifont}
+\usepackage{float}
+\usepackage[colorlinks=true,linkcolor=blue!60!black,citecolor=blue!60!black,urlcolor=blue!60!black]{hyperref}
+
+\setlist{itemsep=1pt,topsep=3pt}
+\newcommand{\cmark}{\ding{51}}
+\newcommand{\xmark}{\ding{55}}
+\newcommand{\half}{$\sim$}
+\newcommand{\code}[1]{\texttt{\small #1}}
+\newcommand{\bpb}{bpb}
+
+\title{\textbf{Prediction-First Small Language Model Research on a Fanless Laptop:\\
+Tokenization, Training, Architecture, Scaling and Inference from 1M to 31M Parameters}}
+\author{[Author name]\thanks{Code, logs and journal: \url{https://github.com/Lozsku/local-llm} (private at time of writing).}}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We build a GPT-style language model from scratch on a single fanless laptop (Apple M5 MacBook Air, 16\,GB unified
+memory) and study it one change at a time across eight checkpoints: data, tokenization, the data pipeline, the
+framework, training dynamics, architecture, scaling and inference. Every one of more than 100 experiments was committed
+to version control together with a written prediction \emph{before} it ran, and every model is scored with the same
+metric, bits per byte (\bpb) on the full 22.35M-character TinyStories validation set. Starting from a 0.83M-parameter
+character model at 1.258\,\bpb, a byte-pair tokenizer written from scratch brings the same budget to 0.822; a
+training recipe found by ablation (higher learning rate, warmup-stable-decay schedule, Muon for matrices, no weight
+decay) reaches 0.721 with an unchanged 1.86M-parameter model; a Llama-style architecture (RoPE, RMSNorm, SwiGLU,
+QK-norm, no biases, tied embeddings) reaches 0.701 with 28\% fewer parameters; and a 31M-parameter model reaches
+0.581. A fixed-compute (IsoFLOP) sweep at $1.37\times10^{15}$ FLOPs gives a clear U-shaped curve with a minimum near
+5M parameters, about 8.5 training tokens per parameter, somewhat below the Chinchilla ratio of 20. Along the way we
+document three framework-level pitfalls with outsized effects: a weight-decay coupling in MLX's Muon implementation
+that turned the best optimizer into the worst, an MLX AdamW default without bias correction, and an unbounded GPU
+buffer cache during autoregressive generation that froze the machine. Our predictions were right roughly half the
+time; most misses had the same shape: we expected a change not to matter, and it did.
+\end{abstract}
+
+% =====================================================================================================================
+\section{Introduction}
+
+Most language-model research is done on clusters, and most of what a newcomer learns about it comes from papers whose
+experiments they cannot rerun. This report asks the opposite question: how much of the modern recipe can be
+\emph{measured}, not just read about, on one consumer laptop with no fan, in a few days of wall-clock time? We
+re-derive, at the scale of 1--31M parameters, results that are usually stated as folklore: that tokenizers should be
+compared in bits per byte, that a learning rate inherited from a tutorial is rarely right, that each component of a
+Llama-style block earns its place, and that loss falls as a power of model size and has a compute-optimal size for a
+fixed budget.
+
+Two methodological choices shape the work. First, \textbf{one change per experiment, at a fixed token budget, scored
+on a fixed evaluation}, with the seed noise floor measured before any comparison (\S\ref{sec:setup}). Second, a
+\textbf{prediction-first protocol}: for every experiment the expected outcome is written into a journal and committed
+before the run starts, so that wrong guesses cannot be silently revised. The predictions turned out to be one of the
+most informative parts of the record (\S\ref{sec:predictions}).
+
+\paragraph{Contributions.}
+\begin{itemize}
+\item An end-to-end, single-machine study of a small GPT across eight stages, with every number reproducible from
+committed code and logs (Figure~\ref{fig:progress}).
+\item Ablations of the training recipe (23 runs) and of eleven architecture components (25 runs), showing that at
+this scale training choices are worth roughly $2.5\times$ more than architecture choices (0.079 vs.\ 0.021\,\bpb),
+and that the largest architectural effects are the \emph{removal} of standard components (post-norm: $+0.045$).
+\item Scaling curves at fixed data and at fixed compute on a laptop, with a compute-optimal ratio of about 8.5 tokens
+per parameter under our recipe.
+\item An inference study (KV cache, sampling, quantization) on the resulting models, and engineering notes on three
+framework pitfalls that changed conclusions or the machine's stability.
+\item A ledger of written predictions and outcomes, as a record of where intuition about small models fails.
+\end{itemize}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/progress.pdf}
+\caption{The whole study in one chart: validation bits per byte at the end of each checkpoint (CP), with the
+parameter count inside each bar. All runs before CP7 use the same 20.5M-token training budget (5,000 steps of
+$32\times128$ tokens); the CP7 bar is the largest model on the same budget.}
+\label{fig:progress}
+\end{figure}
+
+% =====================================================================================================================
+\section{Setup and methodology}
+\label{sec:setup}
+
+\paragraph{Hardware and software.} All work runs on an Apple M5 MacBook Air with 16\,GB of unified memory and no fan
+(macOS 27), using Python 3.12, PyTorch 2.15 with the MPS backend \citep{paszke2019pytorch} and MLX 0.32.5
+\citep{hannun2023mlx}. The code follows the minimal style of nanoGPT \citep{karpathy2022nanogpt}: flat files, settings
+at the top of the training script, overridable from the command line.
+
+\paragraph{Thermals.} The fanless machine runs at full speed for about 1.7 minutes and then throttles: in a
+12.7-minute run, throughput fell steadily from about 160k to 129k tokens/s ($-19\%$). Under long overnight queues
+(\S\ref{sec:scaling}) throughput fell by up to $3.5\times$. We therefore compare quality at equal \emph{steps}, never
+equal time, and treat speed measurements with care: short runs, alternated between conditions.
+
+\paragraph{Data.} TinyStories \citep{eldan2023tinystories}: 2.7M short children's stories generated by GPT-3.5/4
+(2.23B characters). We normalise curly quotes and dashes to ASCII and drop stories that still contain unusual
+characters (217) or end mid-sentence (10,285), keeping 99.6\% of stories and reducing the alphabet from 229 to 94
+characters. Stories are packed end to end with an \code{<|endoftext|>} separator; training windows start at random
+offsets.
+
+\paragraph{Metric.} Loss per token cannot compare tokenizers, because a token covers one character for one model and
+four for another. We report \textbf{bits per byte}, $\text{bpb} = \mathcal{L}/(\ln 2\cdot\bar{b})$, where
+$\mathcal{L}$ is the mean cross-entropy in nats per token and $\bar{b}$ the mean number of bytes per target token.
+Each run ends with a \emph{final exam}: \bpb{} on the whole validation set (22.35M characters) in non-overlapping
+windows. During training we also log \bpb{} on 50 fixed evaluation batches.
+
+\paragraph{Noise floor.} Evaluating on freshly sampled random batches gave a seed-to-seed spread of 0.017 in
+validation loss, twelve times the spread on Tiny Shakespeare. Grading every run on the same fixed batches reduced it
+to 0.003 (all six full-data models within 0.870--0.878): most of the noise came from the grader, not from training.
+On the final exam, seed noise is about 0.001--0.003\,\bpb{} (Table~\ref{tab:cp6}); we treat differences below
+0.003 as noise.
+
+\paragraph{Protocol.} Each experiment changes exactly one setting from the current baseline, at the same token
+budget (5,000 steps of 32 sequences of 128 tokens, 20.5M tokens, unless stated otherwise). The code is committed,
+then the prediction is written and committed, then the run starts; results and lessons are committed afterwards.
+Close calls get a second seed.
+
+\begin{table}[t]
+\centering
+\small
+\caption{The baseline at each stage. Bold marks what changed at that checkpoint.}
+\label{tab:setup}
+\begin{tabular}{@{}lllll@{}}
+\toprule
+Stage & Tokenizer & Model & Training & Val \bpb \\
+\midrule
+CP1--2 start & characters (94) & GPT-2 style, $4\times128$, 0.83M & AdamW 1e-3, cosine, wd 0.1, dropout 0.1 & 1.258 \\
+CP2 & \textbf{BPE 4096} & same, 1.86M & same & 0.822 \\
+CP4 & BPE 4096 & same, \textbf{in MLX} & \textbf{dropout 0} & 0.800 \\
+CP5 & BPE 4096 & same & \textbf{Muon 0.02 + AdamW 6e-3, WSD, wd 0} & 0.721 \\
+CP6 & BPE 4096 & \textbf{v2 (Llama style)}, 1.32M & same & 0.701 \\
+CP7 & BPE 4096 & v2, \textbf{up to $12\times448$, 30.8M} & same & 0.581 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% =====================================================================================================================
+\section{Data (CP1)}
+
+With a 0.8M-parameter character model trained for 5,000 steps, we varied the amount of distinct training text while
+keeping the number of steps fixed (Table~\ref{tab:data}). Cleaning the text did not move the score measurably (raw:
+0.874, clean: 0.862--0.879 across seeds), but it shrank the vocabulary by 135 characters. Only repetition mattered:
+1M tokens seen 20 times memorised (the train/validation gap grew from 0.015 to 0.085 during training), while 5M
+tokens seen 4 times were indistinguishable from fresh data, consistent with \citet{muennighoff2023datalimited}. With all
+data, train and validation loss stayed equal throughout: at this size the model, not the data, is the limit.
+
+\begin{table}[h]
+\centering
+\small
+\caption{Data size at a fixed 20M-token budget (character model, 0.83M parameters; validation loss in nats per
+character, re-graded on fixed batches).}
+\label{tab:data}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Distinct training text & Times each token is seen & Val loss & Verdict \\
+\midrule
+1M tokens & 20 & 0.911 & memorises \\
+5M tokens & 4 & 0.876 & within noise \\
+20M tokens & 1 & 0.873 & within noise \\
+All (2.2B characters) & $<1$ & 0.870--0.878 & reference (six runs) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% =====================================================================================================================
+\section{Tokenization (CP2)}
+
+\paragraph{A from-scratch BPE.} We implemented byte-level BPE \citep{sennrich2016bpe} in about 50 lines, following
+minbpe \citep{karpathy2024minbpe}. Without a pre-split, merges cross word boundaries and grow into whole phrases: the
+longest learned token is the 35-character string \code{.\textbackslash n<|endoftext|>\textbackslash nOnce upon a time,~},
+and ``time'' is cut into \code{tim} + \code{e,}. Adding GPT-2's regex pre-split \citep{radford2019gpt2} fixes this
+and, surprisingly, costs almost no compression (2.43 $\rightarrow$ 2.41 characters per token at vocabulary 512):
+phrase tokens look impressive but save little. With the split, our tokenizer agrees with Hugging Face's Rust
+implementation to within 13 tokens in 415,708 (ties between equally frequent pairs). Because TinyStories has only
+4,632 distinct words per megabyte, a per-chunk cache makes our pure-Python encoder faster than the Rust one on a
+single stream (16.1 vs.\ 4.9\,MB/s); training on distinct chunks is $20\times$ faster than on raw bytes.
+
+\paragraph{Vocabulary size.} Figure~\ref{fig:tokenizer} varies the vocabulary from characters to 8,192 at a fixed
+number of steps. Every doubling helped, with shrinking returns: 1.258 (characters), 1.023, 0.935, 0.878, 0.822 and
+0.797\,\bpb{} at 8,192, even though 72\% of the 8,192 model's parameters sit in its embedding and output layers.
+Loss per token \emph{rose} from 0.87 to 2.25 over the same range, which is why it cannot compare tokenizers.
+
+Larger vocabularies also read more text per step. A control run trained the character model for $4\times$ the steps,
+on exactly as much text as the 8,192 model: it reached 1.079, closing only 39\% of the gap. The remainder comes from
+seeing more context per 128-token window and from the extra embedding parameters. We adopt 4,096 tokens: 8,192 is
+0.025 better but 27\% slower per token and three-quarters vocabulary.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/tokenizer.pdf}
+\caption{Tokenization. (a) Bits per byte by vocabulary size at 5,000 steps; the orange square is the character model
+trained $4\times$ longer, on the same amount of text as the 8,192 model. (b) Compression flattens while the share of
+parameters spent on embeddings keeps growing.}
+\label{fig:tokenizer}
+\end{figure}
+
+% =====================================================================================================================
+\section{Data pipeline and context length (CP3)}
+
+A profiler attributed 16.6\,s of a run to \code{get\_batch}, almost all of it inside the host-to-GPU copy. Timing
+the function alone showed that building a batch takes 0.16\,ms and copying it 0.38\,ms, against a 36\,ms training
+step: loading is 1.5\% of the time. The profile was measuring where the CPU \emph{waits} for the asynchronous GPU, not
+what is slow.
+
+We then traded context length against the number of sequences at a fixed 4,096 tokens per step
+(Figure~\ref{fig:context}). Longer windows lost every time: 0.822 ($128\times32$), 0.830, 0.854 and 0.895
+($1024\times4$), while running 55\% slower and using $3\times$ the memory. A control run at $128\times8$ (the same 8
+sequences per step as $512\times8$, but $4\times$ fewer tokens) scored 0.962, far worse than $512\times8$: the cost of
+long windows came from the small number of sequences per update, not from length itself. For a 1.9M-parameter model
+on stories of about 210 tokens, many short windows beat a few long ones.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/context.pdf}
+\caption{Context length vs.\ sequences per step at 4,096 tokens per step. (a) Final validation \bpb{} (note the
+truncated axis); the grey bar is the control. (b) Training throughput.}
+\label{fig:context}
+\end{figure}
+
+% =====================================================================================================================
+\section{PyTorch vs.\ MLX (CP4)}
+
+We wrote the same model a second time in MLX. Correctness first: two seeds per framework land within 0.002\,\bpb{}
+(PyTorch 0.8007/0.8003, MLX 0.7997/0.7988). Matching them required one non-obvious setting: MLX's \code{AdamW}
+defaults to \code{bias\_correction=False}, while PyTorch always corrects, which changes the size of the first updates.
+Speed (Figure~\ref{fig:frameworks}): compiled MLX is $1.64$--$1.78\times$ faster than PyTorch at every size from 1.9M
+to 17.4M parameters, and $1.93$--$2.41\times$ with bfloat16; \code{torch.compile} on MPS adds only 7--14\%. We had
+predicted MLX's lead would shrink with model size; it did not. The same runs showed that dropout 0 beats 0.1
+(0.800 vs.\ 0.822) when every token is read once. MLX is the main framework from here on.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/frameworks.pdf}
+\caption{Training throughput relative to PyTorch fp32 at three model sizes (300-step runs, alternated between
+frameworks to share thermal conditions).}
+\label{fig:frameworks}
+\end{figure}
+
+% =====================================================================================================================
+\section{Training dynamics (CP5)}
+\label{sec:training}
+
+From the CP4 baseline (AdamW, lr $10^{-3}$, cosine decay to $10^{-4}$ \citep{loshchilov2017sgdr}, warmup 100,
+weight decay 0.1 \citep{loshchilov2019adamw}, clipping at 1.0; 0.7998\,\bpb), we changed one training setting per run
+(Figures~\ref{fig:training} and \ref{fig:cp5}; full table in Appendix~\ref{app:cp5}).
+
+\paragraph{Learning rate.} The inherited rate was simply too low. \bpb{} against peak learning rate is a steep wall
+on the left ($3\times10^{-4}$: $+0.124$) and a wide flat floor: everything from $3\times10^{-3}$ to $10^{-2}$ lands
+within 0.002 of the best ($6\times10^{-3}$: 0.764, $-0.035$). At $10^{-2}$ the gradient norm spiked to 67 in the first
+500 steps (baseline: 2.5) and then recovered (Figure~\ref{fig:training}c).
+
+\paragraph{Schedule, batch and regularisation.} A warmup-stable-decay (WSD) schedule \citep{hu2024minicpm} beat cosine
+by 0.030; a constant rate was worse ($+0.007$). At a fixed number of tokens, smaller batches won: $16\times$10,000
+steps scored 0.779, $128\times$1,250 steps 0.886. Removing weight decay helped ($-0.010$): with no repetition there is
+nothing to overfit, and decay only shrinks useful weights. Clipping, warmup length and GPT-2's scaled initialisation
+were within noise or slightly harmful at 4 layers.
+
+\paragraph{Optimizers and the Muon bug.} Lion \citep{chen2023lion} at $3\times10^{-4}$ beat AdamW at the baseline rate
+but not at its best rate. Muon \citep{jordan2024muon}, applied to the 2-D matrices inside the blocks with AdamW for the
+rest, first came out \emph{worst} of all (1.128--1.186 at learning rates 0.01--0.04), with a gradient norm that never
+settled. Reading MLX's implementation showed that weight decay is added to the gradient \emph{before} the
+Newton--Schulz orthogonalisation; since orthogonalisation discards the update's magnitude and keeps its direction, a
+decay term comparable in size to the gradient (as in a tiny model) turns the update into ``shrink the weights''. A
+1,000-step test confirmed it (validation loss 3.500 with decay, 2.618 without, AdamW 2.756), independent of
+compilation. With Muon's weight decay set to zero it became the best single change: 0.749 / 0.748 / 0.771
+($-0.052$ at lr 0.02).
+
+\paragraph{Combined recipe.} Muon 0.02 for matrices, AdamW $6\times10^{-3}\rightarrow6\times10^{-4}$ for the rest,
+WSD, no weight decay: \textbf{0.7206 and 0.7217} on two seeds, $-0.079$ from the baseline with an unchanged model. The
+gains overlapped less than we predicted (0.735).
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/training.pdf}
+\caption{Training dynamics on the 1.86M-parameter model. (a) Final \bpb{} against peak learning rate. (b)
+Evaluation-batch \bpb{} during training; the combined recipe drops sharply in the WSD decay phase (shaded). (c) The
+largest gradient norm in each 500-step interval (log scale).}
+\label{fig:training}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/cp5_ablations.pdf}
+\caption{Training-recipe ablations: change in final validation \bpb{} relative to the CP4 baseline (0.800), one
+setting at a time, and the combined recipe. Green: better by more than the noise floor (0.003); grey: within noise;
+red: worse.}
+\label{fig:cp5}
+\end{figure}
+
+% =====================================================================================================================
+\section{Architecture (CP6)}
+\label{sec:arch}
+
+With the training recipe frozen, we moved the model from GPT-2 \citep{radford2019gpt2} towards the Llama design
+\citep{touvron2023llama} one component at a time (Figure~\ref{fig:arch}); every switch is a single setting. The
+baseline was rerun on the refactored code and reproduced 0.7204 (seed 1337; CP5: 0.7206).
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+  font=\footnotesize, node distance=3.2mm,
+  box/.style={draw, rounded corners=1.5pt, minimum width=40mm, minimum height=5.6mm, align=center, fill=gray!6},
+  new/.style={box, fill=blue!10, draw=blue!60!black, thick},
+  gone/.style={box, dashed, fill=white, text=gray},
+  arr/.style={-{Stealth[length=1.6mm]}, thin},
+  add/.style={circle, draw, inner sep=0.6pt, font=\scriptsize}]
+% ---- left: baseline
+\node[box] (l1) {Token embedding $4096\times C$};
+\node[box, above=of l1] (l2) {Learned position embedding};
+\node[box, above=5mm of l2] (l3) {LayerNorm};
+\node[box, above=of l3] (l4) {Attention, 4 heads, biases};
+\node[add, above=2mm of l4] (l5) {$+$};
+\node[box, above=2mm of l5] (l6) {LayerNorm};
+\node[box, above=of l6] (l7) {MLP: $C\!\to\!4C$, GELU, $\to\!C$};
+\node[add, above=2mm of l7] (l8) {$+$};
+\node[box, above=5mm of l8] (l9) {LayerNorm};
+\node[box, above=of l9] (l10) {Output head (separate matrix)};
+\begin{scope}[on background layer]
+\node[draw, dashed, rounded corners, fit=(l3)(l8), inner sep=2.2mm, label={[font=\scriptsize]right:$\times N$}] {};
+\end{scope}
+\foreach \a/\b in {l1/l2,l2/l3,l3/l4,l4/l5,l5/l6,l6/l7,l7/l8,l8/l9,l9/l10} \draw[arr] (\a) -- (\b);
+\node[above=2mm of l10, font=\small\bfseries] {GPT-2 style baseline};
+% ---- right: v2
+\node[new, right=26mm of l1] (r1) {Token embedding (tied)};
+\node[gone, above=of r1] (r2) {no position table};
+\node[new, above=5mm of r2] (r3) {RMSNorm};
+\node[new, above=of r3] (r4) {Attention + QK-norm + RoPE, no bias};
+\node[add, above=2mm of r4] (r5) {$+$};
+\node[new, above=2mm of r5] (r6) {RMSNorm};
+\node[new, above=of r6] (r7) {SwiGLU: $C\!\to\!2\times\frac{8}{3}C$, $\to\!C$};
+\node[add, above=2mm of r7] (r8) {$+$};
+\node[new, above=5mm of r8] (r9) {RMSNorm};
+\node[new, above=of r9] (r10) {Output head $=$ embedding$^{\top}$};
+\begin{scope}[on background layer]
+\node[draw, dashed, rounded corners, fit=(r3)(r8), inner sep=2.2mm, label={[font=\scriptsize]right:$\times N$}] {};
+\end{scope}
+\foreach \a/\b in {r1/r2,r2/r3,r3/r4,r4/r5,r5/r6,r6/r7,r7/r8,r8/r9,r9/r10} \draw[arr] (\a) -- (\b);
+\node[above=2mm of r10, font=\small\bfseries] {v2 (Llama style)};
+\end{tikzpicture}
+\caption{The baseline block and the v2 block. Blue boxes are the components changed in CP6; both models are
+pre-norm with residual additions ($+$). In v2, RoPE rotates queries and keys inside attention, so no position table is
+needed, and the output head reuses the token embedding matrix.}
+\label{fig:arch}
+\end{figure}
+
+\paragraph{Results.} Table~\ref{tab:cp6} and Figure~\ref{fig:cp6}. Three components each gave about 0.006--0.010:
+RoPE \citep{su2021roformer} ($-0.010$, two seeds), QK-norm \citep{henry2020qknorm} ($-0.009$) and SwiGLU
+\citep{shazeer2020glu} ($-0.006$; its seeds disagree by 0.004). RMSNorm \citep{zhang2019rmsnorm}, removing biases,
+8 heads of 16 and ALiBi \citep{press2022alibi} were within noise; at a 128-token training context ALiBi's recency bias
+adds nothing over a learned table. Grouped-query attention with 2 key/value heads \citep{ainslie2023gqa} cost only
+0.001 for half the KV cache, while multi-query attention \citep{shazeer2019mqa} cost 0.007. Removing position
+information entirely cost 0.017: the causal mask alone does not carry enough position.
+
+The largest effects were losses. \textbf{Post-norm} \citep{vaswani2017attention}, placing the normalisation after the
+residual addition, cost $+0.045$, by far the biggest effect in the checkpoint, even at 4 layers; we attribute it to
+the high learning rates of the CP5 recipe, consistent with the stability arguments for pre-norm
+\citep{xiong2020prenorm}. QK-norm's gain, which we predicted to be zero because nothing was unstable, fits the same
+picture: the recipe trains at learning rates where bounding attention logits helps speed, not only stability
+\citep{wortsman2023smallscale}.
+
+\paragraph{Combined.} RoPE + RMSNorm + SwiGLU + no biases + QK-norm (``v2'') scored 0.6997 / 0.7011 ($-0.021$),
+more than any single change and better than our prediction of 0.702; the gains overlap only partially ($-0.021$ out
+of a $-0.027$ sum). Tying the input and output embeddings \citep{press2017tying} cost 0.003 on its own but nothing
+measurable inside v2 (0.7004 / 0.7022) while removing 524k of 1.84M parameters. We adopt v2 with tied embeddings
+(1,316,224 parameters, 0.701\,\bpb) as the default for the rest of the study. Depth versus width at a fixed block
+budget was inconclusive at this size: $2\times180$ was within 0.002 of $4\times128$, while $8\times92$ lost 0.007 but
+also has a 25\% smaller embedding table and ran $2\times$ slower.
+
+\begin{table}[t]
+\centering
+\small
+\caption{Architecture ablations from the GPT-2-style baseline (final validation \bpb; seed 1337 unless two seeds are
+given). Parameters include embeddings.}
+\label{tab:cp6}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Change & Seed 1337 & Seed 2 & $\Delta$ vs.\ baseline & Parameters \\
+\midrule
+Baseline (GPT-2 style) & 0.7204 & 0.7217 & --- & 1.86M \\
+\midrule
+RoPE & 0.7116 & 0.7108 & $-0.010$ & 1.84M \\
+QK-norm & 0.7119 & 0.7124 & $-0.009$ & 1.86M \\
+SwiGLU (same size) & 0.7129 & 0.7172 & $-0.006$ & 1.86M \\
+RMSNorm & 0.7189 & 0.7200 & $-0.002$ & 1.86M \\
+No biases & 0.7199 & & $-0.001$ & 1.85M \\
+8 heads of 16 & 0.7200 & & $-0.000$ & 1.86M \\
+ALiBi & 0.7208 & & $+0.000$ & 1.84M \\
+GQA, 2 key/value heads & 0.7214 & & $+0.001$ & 1.79M \\
+$2\times180$ (same block parameters) & 0.7222 & & $+0.002$ & 2.28M \\
+Tied embeddings & 0.7233 & & $+0.003$ & 1.33M \\
+2 heads of 64 & 0.7255 & & $+0.005$ & 1.86M \\
+$8\times92$ (same block parameters) & 0.7275 & & $+0.007$ & 1.59M \\
+MQA, 1 key/value head & 0.7277 & & $+0.007$ & 1.76M \\
+No position information & 0.7372 & & $+0.017$ & 1.84M \\
+Post-norm & 0.7653 & & $+0.045$ & 1.86M \\
+\midrule
+\textbf{v2}: RoPE, RMSNorm, SwiGLU, no bias, QK-norm & \textbf{0.6997} & \textbf{0.7011} & $\mathbf{-0.021}$ & 1.84M \\
+\textbf{v2 + tied embeddings} & \textbf{0.7004} & \textbf{0.7022} & $\mathbf{-0.020}$ & \textbf{1.32M} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/cp6_ablations.pdf}
+\caption{Architecture ablations (seed 1337), sorted, with total parameter counts. Colours as in
+Figure~\ref{fig:cp5}, with a 0.002 noise band.}
+\label{fig:cp6}
+\end{figure}
+
+% =====================================================================================================================
+\section{Scaling (CP7)}
+\label{sec:scaling}
+
+\paragraph{More data.} The 5,000-step runs used a 25M-token training file. For scaling we encoded 1B characters
+(253M tokens) with the same merges; the validation file is byte-identical, so scores remain comparable. Holding all
+encoded ids as Python integers would have needed about 9\,GB; encoding now keeps \code{uint16} arrays per 10M-character
+chunk.
+
+\paragraph{Model family.} Six v2 models from $4\times128$ to $12\times448$ (Table~\ref{tab:sizes}), with heads of 64
+dimensions from width 192 upward, all trained with the CP5 recipe unchanged. Muon's learning rate is designed to
+transfer across width; we did not retune AdamW's rate for the embeddings, a caveat for the largest models.
+
+\begin{table}[t]
+\centering
+\small
+\caption{The model family, training throughput (fp32, cool machine, 80-step measurement) and results. ``Fixed data'':
+20.5M tokens each. ``Fixed compute'': $C = 6ND = 1.37\times10^{15}$ FLOPs each, i.e.\ $D = C/6N$ tokens.}
+\label{tab:sizes}
+\begin{tabular}{@{}lrrrcrrc@{}}
+\toprule
+& & & & Fixed data & \multicolumn{3}{c}{Fixed compute} \\
+\cmidrule(lr){5-5}\cmidrule(l){6-8}
+Layers $\times$ width $\times$ heads & Parameters & Tokens/s & Minutes$^\dagger$ & \bpb & Tokens & Tokens/param & \bpb \\
+\midrule
+$4\times128\times4$ & 1,316,224 & 176k & 2.0 & 0.6987 & 174M & 132 & 0.6292 \\
+$6\times192\times3$ & 3,443,904 & 81k & 4.9 & 0.6442 & 66M & 19.3 & \textbf{0.5935} \\
+$8\times256\times4$ & 7,378,176 & 45k & 9.9 & 0.6146 & 31M & 4.2 & \textbf{0.5924} \\
+$8\times320\times5$ & 11,168,064 & 29k & 16.3 & 0.6034 & 20.5M & 1.8 & 0.6034 \\
+$10\times384\times6$ & 19,276,928 & 20k & 28.7 & 0.5901 & --- & --- & --- \\
+$12\times448\times7$ & 30,835,136 & 12k & 57.3 & \textbf{0.5808} & 7.4M & 0.24 & 0.6548 \\
+\bottomrule
+\multicolumn{8}{@{}l}{\footnotesize $^\dagger$Fixed-data training time in a long queue, including thermal
+throttling.}
+\end{tabular}
+\end{table}
+
+\paragraph{Fixed data.} At 20.5M tokens each, \bpb{} falls from 0.699 to 0.581 (Figure~\ref{fig:scaling}a). A
+straight power-law fit gives $\text{bpb}\propto N^{-0.058}$, but the points bend: the first doubling is worth
+$-0.055$ and the last $-0.009$. The bend is the data limit: the largest model sees 0.66 tokens per parameter.
+
+\paragraph{Fixed compute.} At $C=1.37\times10^{15}$ FLOPs (the 11M model on 20.5M tokens), each size receives
+$D=C/6N$ tokens \citep{kaplan2020scaling,hoffmann2022chinchilla}. The result is a clear U (Figure~\ref{fig:scaling}b):
+too small (1.3M on 174M tokens: 0.629) and too large (31M on 7.4M tokens: 0.655) both lose, with a flat floor at
+3.4M (0.5935) and 7.4M (0.5924), 0.001 apart. A quadratic fit in $\log N$ puts the minimum at 5.2M parameters, about
+\textbf{8.5 tokens per parameter}. Chinchilla's ratio of about 20 \citep{hoffmann2022chinchilla} lies on the floor, but
+so does 4. This is a single budget with five points, so we read it as a hint rather than a law; a plausible reason for
+the lower ratio is that the Muon/WSD recipe extracts more per token from larger models. A side observation: the
+1.3M model improved from 0.699 to 0.629 between 20.5M and 174M tokens; tiny models keep learning from more data, they
+are only a poor use of compute.
+
+\paragraph{What changes in the text.} Character names stay consistent within a story at every size. What grows is
+logic: the 1.3M model slips in grammar and pronouns (``She went to his friend''); around 11M the first samples appear
+with a second named character used correctly through a dialogue; the 31M model writes complete stories with a setup,
+an event and an ending (Appendix~\ref{app:samples}).
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/scaling.pdf}
+\caption{Scaling the v2 model. (a) Fixed data (20.5M tokens), log--log axes, with a power-law fit. (b) Fixed
+compute: smaller models read more tokens; labels give \bpb{} and tokens per parameter. The dotted line marks 20 tokens
+per parameter.}
+\label{fig:scaling}
+\end{figure}
+
+% =====================================================================================================================
+\section{Inference (CP8)}
+\label{sec:inference}
+
+For generation the model was moved into a module with a key/value cache shared by training and inference. Two checks
+preceded any measurement: reloaded weights reproduce their training score exactly (0.7004), and cached and
+uncached logits agree to $10^{-5}$ on the CPU. On the GPU they differ by up to 0.014 (logits of magnitude about 18,
+identical argmax), because single-token attention uses a different kernel.
+
+\paragraph{A note on safety.} The first version of the inference benchmarks froze the laptop. MLX keeps freed GPU
+buffers for reuse, by default up to more than the machine's RAM, and autoregressive generation needs a slightly larger
+buffer every step, so the reuse pool grows roughly with the square of the generated length (0.02, 0.08, 0.17, 0.30\,GB
+at 64, 128, 192, 256 tokens; about 19\,GB extrapolated to 2,048). Training never triggers this because its shapes are
+fixed. All inference code now caps MLX memory at 3\,GB and the reuse pool at 0.5\,GB, stops itself above the cap, and
+runs at background priority; with the caps, the pool plateaus at 0.5\,GB and working memory stays at 0.12--0.23\,GB.
+All CP8 speeds below were measured at background priority, which places Python on efficiency cores; they are
+$\sim3\times$ lower than at normal priority, so only ratios should be compared.
+
+\paragraph{KV cache.} Without the cache, each new token re-reads the whole text. The speedup from caching grows with
+length: $1.5\times$, $1.8\times$ and $2.6\times$ at 64, 256 and 512 tokens on the 31M model (cache size 22\,MB at 512
+tokens; Figure~\ref{fig:inference}a). At these sizes and lengths each step is dominated by fixed per-step overhead,
+which limits the gain.
+
+\paragraph{Sampling.} Twenty 124-token stories per setting from the 31M model, scored for diversity (distinct-2
+\citep{li2016distinct} across stories), within-story repetition (share of repeated word 4-grams) and fluency (\bpb{}
+of the generated text under the 19M model as a judge; Table~\ref{tab:sampling}, Figure~\ref{fig:inference}b). Greedy
+decoding produced the same story twenty times and looped within it (``She tried to fit the toy in her toy box, but it
+was too big.'' twice in a row), yet was rated most fluent: the judge rewards predictability, not quality. Min-p
+\citep{nguyen2024minp} at 0.1 gave the best balance, as diverse as temperature 0.8 but judged more fluent (0.311 vs.\
+0.349). Top-p \citep{holtzman2020nucleus} and top-k \citep{fan2018hierarchical} sat between. A CTRL-style repetition
+penalty \citep{keskar2019ctrl} of 1.3 removed repetition completely but nearly doubled the judge's \bpb.
+
+\begin{table}[t]
+\centering
+\small
+\caption{Sampling settings on the 31M model (20 stories each). Distinct-2: unique word bigrams across all stories.
+Repetition: repeated word 4-grams within a story. Judge: \bpb{} of the generated text under the 19M model.}
+\label{tab:sampling}
+\begin{tabular}{@{}lccc@{\hspace{8mm}}lccc@{}}
+\toprule
+Setting & Distinct-2 & Repetition & Judge & Setting & Distinct-2 & Repetition & Judge \\
+\midrule
+Greedy & 0.039 & 13.6\% & 0.223 & Top-$k$ 40 & 0.687 & 0.3\% & 0.502 \\
+Temperature 0.5 & 0.539 & 0.9\% & 0.248 & Top-$p$ 0.9 & 0.658 & 1.3\% & 0.391 \\
+Temperature 0.8 & 0.641 & 1.6\% & 0.349 & \textbf{Min-$p$ 0.1} & \textbf{0.628} & \textbf{0.7\%} & \textbf{0.311} \\
+Temperature 1.0 & 0.714 & 0.1\% & 0.637 & Greedy + rep.\ 1.3 & 0.048 & 0.0\% & 0.490 \\
+Temperature 1.2 & 0.816 & 0.3\% & 1.068 & Temp.\ 0.8 + rep.\ 1.3 & 0.766 & 0.0\% & 0.645 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Quantization.} Table~\ref{tab:quant}. bfloat16 is free (within 0.0001\,\bpb) at half the size. MLX's
+group-wise int8 (groups of 64) is also within 0.0001. At int4 the loss depends on size: $+0.003$ for the 31M model,
+$+0.013$ for 3.4M and $+0.016$ for 1.3M, i.e.\ larger models are more robust to quantization, in line with the
+observations of \citet{dettmers2022int8} at much larger scale. One design choice limited compression: rounding the
+SwiGLU hidden size to a multiple of 8 (for speed) gives the MLP output projections input sizes (1,200 at 31M, 344 at
+1.3M) that do not divide into groups of 64, so those layers stay in full precision and only 79\% of the 31M model's
+weights are quantized (41\,MB at int4 instead of about 18\,MB). For the 31M model at batch size 1, int4 also generated
+$1.8\times$ faster than fp32, suggesting that model is already partly memory-bandwidth bound; for the small models,
+speed did not change.
+
+\begin{table}[t]
+\centering
+\small
+\caption{Quantization: final validation \bpb, weight size and greedy generation speed (background priority; compare
+within a model). ``Quantized'': share of weights in int8/int4 (the rest stay fp32).}
+\label{tab:quant}
+\begin{tabular}{@{}llcccc@{}}
+\toprule
+Model & Precision & Val \bpb & $\Delta$ & Size (MB) & Tokens/s \\
+\midrule
+\multirow{4}{*}{31M (79\% quantized)} & fp32 & 0.5808 & --- & 123.3 & 151 \\
+& bf16 & 0.5809 & $+0.0001$ & 61.7 & 183 \\
+& int8 & 0.5809 & $+0.0001$ & 53.3 & 176 \\
+& int4 & 0.5839 & $+0.0031$ & 41.1 & 269 \\
+\midrule
+\multirow{4}{*}{3.4M (100\% quantized)} & fp32 & 0.5935 & --- & 13.8 & 482 \\
+& bf16 & 0.5936 & $+0.0001$ & 6.9 & 467 \\
+& int8 & 0.5936 & $+0.0001$ & 3.9 & 532 \\
+& int4 & 0.6068 & $+0.0133$ & 2.2 & 427 \\
+\midrule
+\multirow{4}{*}{1.3M (87\% quantized)} & fp32 & 0.6987 & --- & 5.3 & 589 \\
+& bf16 & 0.6988 & $+0.0001$ & 2.6 & 522 \\
+& int8 & 0.6988 & $+0.0001$ & 2.0 & 615 \\
+& int4 & 0.7142 & $+0.0155$ & 1.4 & 611 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/inference.pdf}
+\caption{Inference. (a) Greedy generation speed with and without the KV cache (background priority). (b) Diversity
+against fluency for ten sampling settings on the 31M model; lower and further right is better.}
+\label{fig:inference}
+\end{figure}
+
+\paragraph{Not yet run.} Speculative decoding \citep{leviathan2023speculative,chen2023speculative} (a 3.4M draft for
+the 31M target; implementation verified to reproduce greedy output exactly), batched generation and
+length-extrapolation beyond the 128-token training context (RoPE vs.\ ALiBi vs.\ none) are implemented but were paused
+after the incident above and will be reported in a later version.
+
+% =====================================================================================================================
+\section{How good were the predictions?}
+\label{sec:predictions}
+
+Table~\ref{tab:predictions} lists a selection of the written predictions. Counting the clear-cut ones, about half were
+right. The misses cluster in one direction: we repeatedly predicted that a change would not matter (weight decay, the
+schedule, QK-norm, the repetition penalty's cost, MLX's lead at larger sizes), and it did. Once the noise floor was
+small enough to see effects of 0.005--0.01, many ``details'' became measurable. The correct predictions were mostly
+about measurement itself (noise, framework parity) and about directions, not sizes.
+
+\begin{table}[H]
+\centering
+\small
+\caption{Selected predictions, written and committed before each run, and outcomes. \cmark: right; \xmark: wrong;
+\half: right direction, wrong size.}
+\label{tab:predictions}
+\begin{tabular}{@{}lp{6.1cm}p{5.6cm}c@{}}
+\toprule
+CP & Prediction & Outcome & \\
+\midrule
+1 & Fixed evaluation batches cut the noise to about 0.005 & 0.003 & \cmark \\
+1 & 5M tokens seen 4 times is a little worse than fresh data & within noise; only 20 repeats hurt & \xmark \\
+2 & Best vocabulary is 2,048; 8,192 is worse & bigger won up to 8,192 & \xmark \\
+2 & The pre-split lowers compression to $\sim$2.2 chars/token & 2.41 (from 2.43) & \xmark \\
+3 & Loading is under 5\% of a step & 1.5\% & \cmark \\
+3 & Context 256 beats 128 & 128 wins; batch size was the cause & \xmark \\
+4 & Frameworks agree within 0.005 & within 0.002 & \cmark \\
+4 & MLX's lead shrinks as models grow & $\sim1.7\times$ at every size & \xmark \\
+5 & Best learning rate 2--3e-3, about 0.79 & 6e-3, 0.764; flat from 3e-3 to 1e-2 & \half \\
+5 & WSD ties cosine & WSD $-0.030$ & \xmark \\
+5 & Weight decay has no effect & removing it: $-0.010$ & \xmark \\
+5 & Muon is the best optimizer & worst until the decay bug was fixed, then best & \half \\
+6 & RoPE $-0.010$, SwiGLU $-0.008$ & $-0.010$, $-0.006$ & \cmark \\
+6 & QK-norm within noise & $-0.009$ & \xmark \\
+6 & Post-norm $+0.010$ & $+0.045$ & \half \\
+6 & v2 combined reaches 0.702 & 0.700 & \cmark \\
+7 & Fixed-data scores 0.70 / 0.64 / 0.60 / 0.59 / 0.58 / 0.58 & within 0.015 at every size & \cmark \\
+7 & IsoFLOP optimum at 3.4M or 7.4M & tie at 3.4M / 7.4M & \cmark \\
+8 & Greedy repeats most and is judged most fluent & yes (13.6\%, 0.223) & \cmark \\
+8 & A repetition penalty costs a little fluency & judge \bpb{} nearly doubles & \xmark \\
+8 & int4 costs $+0.02$ at 31M, more for small models & $+0.003$ at 31M; $+0.013$/$+0.016$ small & \half \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% =====================================================================================================================
+\section{Limitations}
+
+All results are at 1--31M parameters on one synthetic, highly repetitive dataset; TinyStories' narrow distribution
+favours large vocabularies and short contexts more than web text would. Most comparisons use one seed, with second
+seeds only for close calls; differences below about 0.003\,\bpb{} should be read as ties. Learning rates were tuned at
+1.86M parameters and reused at all sizes. The IsoFLOP analysis uses a single budget and the $6ND$ approximation,
+which ignores attention FLOPs. Speeds on a fanless laptop depend on temperature and, in CP8, on process priority; we
+report them as ratios within a condition. Bits per byte measures likelihood, not story quality, and the sampling judge
+inherits that limitation.
+
+\section{Conclusion}
+
+A single fanless laptop was enough to reproduce, at small scale, most of the qualitative structure of modern
+language-model practice: tokenizers measured in bits per byte, a training recipe that matters more than the
+architecture, a Llama-style block that is a sum of small wins and avoided mistakes, smooth scaling with size and a
+compute-optimal model size near the Chinchilla regime. Some of the largest effects came not from methods but from
+defaults and implementations: an inherited learning rate, an optimizer flag, a framework's memory cache. Writing
+predictions down before running exposed how often ``this won't matter'' was wrong.
+
+\clearpage
+\bibliographystyle{plainnat}
+\bibliography{refs}
+
+\clearpage
+% =====================================================================================================================
+\appendix
+\section{Training-recipe ablations (CP5)}
+\label{app:cp5}
+
+\begin{table}[H]
+\centering
+\small
+\caption{All CP5 runs (final validation \bpb; baseline 0.7998; 1.86M-parameter GPT-2-style model, 5,000 steps).}
+\begin{tabular}{@{}lcc@{\hspace{10mm}}lcc@{}}
+\toprule
+Run & \bpb & $\Delta$ & Run & \bpb & $\Delta$ \\
+\midrule
+lr $3\times10^{-4}$ & 0.9237 & $+0.124$ & Lion $10^{-4}$ & 0.8637 & $+0.064$ \\
+lr $2\times10^{-3}$ & 0.7708 & $-0.029$ & Lion $3\times10^{-4}$ & 0.7914 & $-0.008$ \\
+lr $3\times10^{-3}$ & 0.7667 & $-0.033$ & Muon 0.01 & 0.7487 & $-0.051$ \\
+lr $6\times10^{-3}$ & 0.7644 & $-0.035$ & Muon 0.02 & 0.7476 & $-0.052$ \\
+lr $10^{-2}$ & 0.7651 & $-0.035$ & Muon 0.04 & 0.7707 & $-0.029$ \\
+Constant schedule & 0.8068 & $+0.007$ & Batch 16 ($2\times$ steps) & 0.7789 & $-0.021$ \\
+WSD schedule & 0.7699 & $-0.030$ & Batch 64 ($\frac12\times$ steps) & 0.8315 & $+0.032$ \\
+Warmup 0 & 0.7981 & $-0.002$ & Batch 128 ($\frac14\times$ steps) & 0.8856 & $+0.086$ \\
+Warmup 1,000 & 0.7950 & $-0.005$ & No clipping & 0.8006 & $+0.001$ \\
+No weight decay & 0.7898 & $-0.010$ & Scaled init & 0.8053 & $+0.006$ \\
+\midrule
+\multicolumn{3}{@{}l}{\textbf{Combined recipe} (seeds 1337 / 2)} & & \textbf{0.7206 / 0.7217} & $\mathbf{-0.079}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Samples by model size}
+\label{app:samples}
+
+First sample of each fixed-data CP7 model, prompt ``Once upon a time'', temperature 0.8 (excerpts, unedited).
+
+\begin{description}[leftmargin=1.2cm,style=nextline,font=\normalfont\bfseries]
+\item[1.3M] Dara loved to sing many songs. She would sing all day long. One day, a big wind came and blew her sing.
+Dara was sad because the wind blew her songs. She looked under the bed, but she could not hear her sing. She went to
+his friend, the squirrel, and saw a big bird.
+\item[3.4M] Timmy was very hungry. He flew around his nest to find food. One day, Timmy saw a big tree with a lot of
+fruit. Timmy flew to the large tree and sat on his back.
+\item[11M] He went to his friend, Sally the squirrel, and said, ``Look, I found a big, round, red fruit!'' Sally
+looked at the fruit and said, ``Wow, that smells yummy, Timmy. But that's not a fruit. It's not for eating.''
+\item[31M] Pippa loved to fly high in the sky. [\ldots] One day, Pippa saw a big party coming. She had an idea. She
+wanted to decorate her party with all the pretty things she could find. [\ldots] Everyone was happy and having fun.
+\end{description}
+
+For comparison, the CP2 character model (1.258\,\bpb): ``Tim lived in a small cat named Max. Tim loved to play in the
+water. Tom wanted to see the ball into a small house with him.''
+
+\section{Engineering notes}
+
+\begin{itemize}
+\item \textbf{MLX AdamW bias correction} is off by default (\code{bias\_correction=False}); PyTorch always corrects.
+Matching the frameworks requires setting it.
+\item \textbf{MLX Muon weight decay} is added to the gradient before orthogonalisation. In small models this dominates
+the update; set Muon's weight decay to zero and keep decay (if any) on the AdamW parameter group.
+\item \textbf{MLX buffer cache} grows without bound during generation (\S\ref{sec:inference}); cap it with
+\code{mx.set\_cache\_limit} and \code{mx.set\_memory\_limit}, and check memory in the loop, since the limit is a
+guideline.
+\item \textbf{Profilers and asynchronous GPUs}: time is attributed to the next synchronisation point (a host-to-device
+copy or \code{.item()}), not to the slow operation.
+\item \textbf{Hidden sizes}: SwiGLU's $\frac83C$ = 341 at $C=128$ ran $\sim$20\% slower than 344; but multiples of 8
+are not enough for group-wise quantization, which wants multiples of 64.
+\item \textbf{Shell}: in zsh, an unquoted \code{\$var} is not word-split; one smoke test silently ran the wrong
+optimizer. The training script now rejects unknown setting values.
+\end{itemize}
+
+\section{Reproducibility}
+
+{\sloppy Every run directory (\code{experiments/<name>/}) contains \code{settings.json}, \code{log.csv},
+\code{final.json} and \code{samples.txt}; the figures are regenerated by \code{paper/figures.py} from those files.
+Representative commands:\par}
+{\small
+\begin{verbatim}
+uv run data/tinystories/prepare_bpe.py 4096 1000   # 253M-token training file
+uv run train_mlx.py config/tinystories.py \
+    --dataset=ts-bpe4096-1000M --n_layer=12 --n_embd=448 --n_head=7 \
+    --out_dir=experiments/cp7-size-31M
+uv run generate.py experiments/cp7-size-31M "Once upon a time" \
+    --min_p=0.1 --temperature=1.0
+uv run inference_lab.py quantize
+\end{verbatim}}
+
+\end{document}

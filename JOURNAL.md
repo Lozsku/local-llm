@@ -823,3 +823,27 @@ and our own check that stops the run above 3 GB (MLX's limit is only a guideline
 stops at 0.50 GB and working memory stays at 0.12-0.23 GB. The experiments were also shrunk (at most 512 tokens),
 clear the cache between parts, and now run one at a time at background priority (`taskpolicy -b`).
 Lesson: **a script that only reads a model can still eat the machine.** Cap memory first, then measure.
+
+**Results so far** (run one at a time with the memory caps, at background priority via `taskpolicy -b`; that puts
+Python on the efficiency cores, so speeds are ~3× lower than before and only ratios count):
+
+KV cache (`experiments/cp8/cache.json`): 31M: 1.5× / 1.8× / 2.6× faster than recomputing at 64 / 256 / 512 tokens
+(cache 2.9 / 11 / 22 MB). 1.3M: 1.4× / 1.3× / 2.3× (noisy). Prediction (~1.3× at 64, growing): right; the 2,048-token
+point was dropped for safety.
+
+Sampling (`sampling.json`, 20 stories × 124 tokens from 31M, judged by 19M): greedy wrote the same story 20 times and
+looped inside it (repetition 13.6%), yet the judge liked it best (0.223 bpb). **min-p 0.1 is the best balance**
+(distinct-2 0.628, repetition 0.7%, judge 0.311, vs temperature 0.8: 0.641 / 1.6% / 0.349). Temperature 1.2 falls
+apart (judge 1.068). A repetition penalty of 1.3 removes repetition entirely but nearly doubles the judge's bpb.
+Predictions: greedy most repetitive and best-judged right (13.6%, not ~30%); repetition penalty "costs a little" wrong.
+
+Quantization (`quantize.json`, whole val set): bf16 and int8 are free (+0.0001 for every model). int4: **31M +0.003**,
+3.4M +0.013, 1.3M +0.016: bigger models tolerate 4 bits better. Only 79% of the 31M model is quantized (the SwiGLU
+output layers have 1,200 inputs, not divisible into MLX's groups of 64), so int4 is 41 MB instead of ~18 MB. int4 made
+31M generate 1.8× faster (269 vs 151 tok/s), so at batch 1 that model is partly memory-bound; the small models didn't
+speed up. Predictions: bf16/int8 right; int4 cost smaller than predicted (+0.02); speed "≤ 1.3×" wrong for 31M.
+
+Not run yet: speculative decoding, batching, long context.
+
+**Paper.** `paper/main.tex` (arXiv-style write-up of checkpoints 0-8, rendered with tectonic to `paper/main.pdf`),
+figures redrawn in print style by `paper/figures.py`.
