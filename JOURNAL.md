@@ -808,3 +808,18 @@ Predictions, before running:
 - **Longer than training (128):** RoPE falls apart past 128 (> 1.0 bpb at 512-1,024); ALiBi holds steady (its
   distance penalty doesn't care about length); no position information degrades slowly; learned positions can't
   even try (only 128 rows).
+
+**Incident: the first experiment queue froze the Mac.** The six experiments were started as one 30-40 minute queue
+with no memory limits. During the first one (KV cache speed, up to 2,048 tokens on 31M) memory and CPU hit 100% and
+the Mac froze; the terminal had to be force-quit. No results were saved.
+
+Cause, confirmed with a capped 30-second test: MLX keeps freed GPU buffers for reuse, by default up to its memory limit
+(1.5× the GPU's recommended working set, more than all 16 GB). Generation needs a new buffer size every step (the
+text and the cache grow by one token), so the reuse pile grows with the square of the length: 0.02 → 0.08 → 0.17 →
+0.30 GB at 64/128/192/256 tokens, about 19 GB by 2,048. Training never did this: every step has the same shapes.
+
+Fix (in `generate.py`, used by everything that generates): `mx.set_memory_limit(3 GB)`, `mx.set_cache_limit(0.5 GB)`,
+and our own check that stops the run above 3 GB (MLX's limit is only a guideline). With the limits the reuse pile
+stops at 0.50 GB and working memory stays at 0.12-0.23 GB. The experiments were also shrunk (at most 512 tokens),
+clear the cache between parts, and now run one at a time at background priority (`taskpolicy -b`).
+Lesson: **a script that only reads a model can still eat the machine.** Cap memory first, then measure.

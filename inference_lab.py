@@ -8,7 +8,8 @@ Checkpoint 8 experiments on trained models. Each one writes experiments/cp8/<nam
     uv run inference_lab.py batching       # 1 to 32 stories at once
     uv run inference_lab.py context        # texts longer than the 128 tokens the models were trained on
 
-Speed numbers need a quiet GPU: run these with nothing else training.
+Speed numbers need a quiet GPU: run these with nothing else training. Run them one at a time: each is a few
+minutes and stays under generate.py's 3 GB memory limit (an uncapped first version froze the Mac).
 """
 import os
 import sys
@@ -19,7 +20,7 @@ import numpy as np
 import mlx.core as mx
 import mlx.nn as nn
 from mlx.utils import tree_flatten
-from generate import load, generate
+from generate import load, generate, check_memory
 
 BIG, DRAFT, JUDGE, SMALL = ('experiments/cp7-size-31M', 'experiments/cp7-iso-3.4M', 'experiments/cp7-size-19M',
                             'experiments/cp7-size-1.3M')
@@ -51,6 +52,7 @@ def token_losses(model, settings, T=128, max_windows=None, batch=64):
     losses, targets = [], []
     for i in range(0, len(starts), batch):
         w = mx.array(val[starts[i:i + batch, None] + np.arange(T + 1)].astype(np.int32))
+        check_memory()
         logits, _ = model(w[:, :-1])
         loss = nn.losses.cross_entropy(logits.astype(mx.float32), w[:, 1:], reduction='none')
         mx.eval(loss)
@@ -83,7 +85,7 @@ def cache():
     for run in (BIG, SMALL):
         model, encode, _, settings = load(run)
         c = model.c
-        for n in (64, 256, 1024, 2048):
+        for n in (64, 256, 512):
             row = {}
             for use_cache in (True, False):
                 ids = mx.array([encode(PROMPT)])
@@ -91,7 +93,9 @@ def cache():
                     row['cache'] = speed(model, encode, n)
                 else:
                     t = time.time()
-                    for _ in range(n):
+                    for step in range(n):
+                        if step % 16 == 0:
+                            check_memory()
                         logits, _ = model(ids)                      # the whole text, every step
                         ids = mx.concatenate([ids, mx.argmax(logits[:, -1], axis=-1)[:, None]], axis=1)
                         mx.eval(ids)
@@ -100,8 +104,9 @@ def cache():
             row['cache_mb'] = round(cache_mb, 2)
             row['speedup'] = round(row['cache'] / row['no_cache'], 2)
             print(f"{run} n={n}: cache {row['cache']:,.0f} tok/s, no cache {row['no_cache']:,.0f} tok/s, "
-                  f"{row['speedup']}x, cache {row['cache_mb']} MB")
+                  f"{row['speedup']}x, cache {row['cache_mb']} MB", flush=True)
             result[f'{run.split("-")[-1]} n={n}'] = row
+            mx.clear_cache()
     save('cache', result)
 
 
@@ -161,7 +166,9 @@ def quantize():
             score = bpb(*token_losses(model, settings), token_bytes(settings))
             row = {'val_bpb': round(score, 4), 'mb': round(weight_bytes(model) / 1e6, 1),
                    'tokens_per_s': round(speed(model, encode)), 'share_quantized': round(quantized / n_total, 2)}
-            print(f"{run} {q}: {row} (exam {time.time() - t:.0f} s)")
+            print(f"{run} {q}: {row} (exam {time.time() - t:.0f} s)", flush=True)
+            del model
+            mx.clear_cache()
             result[f'{run.split("-")[-1]} {q}'] = row
     save('quantize', result)
 
@@ -224,7 +231,7 @@ def speculative():
 def batching():
     model, encode, _, _ = load(BIG)
     result = {}
-    for b in (1, 2, 4, 8, 16, 32):
+    for b in (1, 2, 4, 8, 16):
         mx.reset_peak_memory()
         total = speed(model, encode, n=128, batch=b)
         result[f'batch {b}'] = {'total tok/s': round(total), 'per story tok/s': round(total / b),
@@ -235,19 +242,20 @@ def batching():
 
 
 def context():
-    """Bits per byte by position, on 1,024-token windows, for models trained on 128-token windows."""
+    """Bits per byte by position, on 512-token windows, for models trained on 128-token windows."""
     runs = {'RoPE': 'experiments/cp6-v2', 'ALiBi': 'experiments/cp6-alibi', 'no position': 'experiments/cp6-nopos',
             'learned (GPT-2 baseline)': 'experiments/cp6-baseline'}
-    buckets = [(0, 128), (128, 256), (256, 512), (512, 1024)]
+    buckets = [(0, 128), (128, 256), (256, 512)]
     result = {}
     for name, run in runs.items():
         model, _, _, settings = load(run)
         tb = token_bytes(settings)
-        T = 128 if settings['pos_enc'] == 'learned' else 1024  # a learned table only has 128 positions
-        losses, targets = token_losses(model, settings, T=T, max_windows=1000 if T == 1024 else 8000, batch=8)
+        T = 128 if settings['pos_enc'] == 'learned' else 512  # a learned table only has 128 positions
+        losses, targets = token_losses(model, settings, T=T, max_windows=2000 if T == 512 else 8000, batch=8)
         result[name] = {f'{a}-{b}': round(bpb(losses[:, a:b], targets[:, a:b], tb), 4)
                         for a, b in buckets if b <= T}
-        print(name, result[name])
+        print(name, result[name], flush=True)
+        mx.clear_cache()
     save('context', result)
 
 

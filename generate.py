@@ -27,6 +27,20 @@ num_samples = 1            # stories written at once (a batch)
 seed = 42
 # -----------------------------------------------------------------------------
 
+# Safety (checkpoint 8: an uncapped run filled the 16 GB Mac and froze it). MLX keeps freed GPU buffers for reuse, by
+# default up to more than all of RAM, and generation needs a new buffer size every step, so that cache never stops
+# growing. Cap both, and stop ourselves if active + cached memory still goes over: MLX's limit is only a guideline.
+MEMORY_LIMIT_GB, CACHE_LIMIT_GB = 3, 0.5
+mx.set_memory_limit(int(MEMORY_LIMIT_GB * 2 ** 30))
+mx.set_cache_limit(int(CACHE_LIMIT_GB * 2 ** 30))
+
+
+def check_memory():
+    used = (mx.get_active_memory() + mx.get_cache_memory()) / 2 ** 30
+    if used > MEMORY_LIMIT_GB:
+        raise MemoryError(f'using {used:.1f} GB, over the {MEMORY_LIMIT_GB} GB safety limit: stopped')
+    return used
+
 
 def load(out_dir, quantize=0):
     """The model, its tokenizer (encode, decode) and the run's settings."""
@@ -71,7 +85,9 @@ def generate(model, ids, max_new_tokens, use_cache=True, **sampling):
     track = sampling.get('repetition_penalty', 1.0) != 1.0
     seen = (vocab == ids[:, :, None]).any(axis=1) if track else None  # which tokens are already in each text
     logits, cache = model(ids)
-    for _ in range(max_new_tokens):
+    for step in range(max_new_tokens):
+        if step % 16 == 0:
+            check_memory()
         nxt = pick(logits[:, -1, :], seen, **sampling)
         if track:
             seen = seen | (vocab == nxt[:, None])
