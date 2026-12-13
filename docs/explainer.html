@@ -1,4 +1,5 @@
 <title>Tiny GPT Lab Notebook</title>
+<meta name="claude:search" content="An animated slide-style explainer of a small GPT language model built from scratch on a laptop, from tokenizer to training recipe, architecture, scaling, inference and evaluation. Readers page through slides with arrow keys and hover charts for details. Dark and light themes, notebook styling. Also a lab notebook, research summary or project walkthrough.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -271,16 +272,16 @@ mark.ok { background: color-mix(in srgb, var(--better) 22%, transparent); }
   <!-- 1 title -->
   <section class="slide" aria-label="Title">
     <div class="inner">
-      <div class="eyebrow" data-a style="--i:0">Lab notebook · checkpoints 0 – 5 of 11 · 12 Dec 2026</div>
+      <div class="eyebrow" data-a style="--i:0">Lab notebook · checkpoints 0 – 10 · December 2026</div>
       <h1 data-a style="--i:1">Building a tiny GPT from scratch on a fanless MacBook Air</h1>
-      <div class="hero-num" data-a style="--i:2"><span id="countNum">0.721</span><small>bits per byte</small></div>
-      <p class="lede" data-a style="--i:3">Down from 1.26, with a model of the same size the whole way. Every gain came from changing one thing, measuring it against the noise, and writing down whether my prediction was right.</p>
+      <div class="hero-num" data-a style="--i:2"><span id="countNum">0.581</span><small>bits per byte</small></div>
+      <p class="lede" data-a style="--i:3">Down from 1.26: a better tokenizer, a better training recipe, a Llama-style architecture, then scale. Every gain came from changing one thing, measuring it against the noise, and writing down the prediction first.</p>
       <div class="facts" data-a style="--i:4">
         <span class="fact">machine <b>M5 Air · 16 GB · no fan</b></span>
         <span class="fact">data <b>TinyStories · 2.2B chars</b></span>
-        <span class="fact">model <b>4 layers · 1,858,304 params</b></span>
-        <span class="fact">one run <b>≈ 2.5 min</b></span>
-        <span class="fact">runs logged <b>70</b></span>
+        <span class="fact">best model <b>12 layers · 30.8M params</b></span>
+        <span class="fact">small run <b>≈ 2.5 min</b> · 31M run <b>≈ 1 h</b></span>
+        <span class="fact">runs logged <b>100+</b></span>
       </div>
     </div>
   </section>
@@ -290,10 +291,10 @@ mark.ok { background: color-mix(in srgb, var(--better) 22%, transparent); }
     <div class="inner">
       <div class="stack">
         <div class="eyebrow" data-a style="--i:0">The whole story in one chart</div>
-        <h2 data-a style="--i:1">Five steps down the staircase</h2>
+        <h2 data-a style="--i:1">Seven steps down the staircase</h2>
       </div>
       <div class="chart" id="stairs" data-a="fade" style="--i:2"></div>
-      <p class="caption" data-a style="--i:3">Final exam on the whole validation set (22.35M characters) after 5,000 steps. Lower is better. Hover a step for what changed.</p>
+      <p class="caption" data-a style="--i:3">Final exam on the whole validation set (22.35M characters), every model trained on 20.5M tokens. Lower is better. Hover a step for what changed.</p>
     </div>
   </section>
 
@@ -641,12 +642,125 @@ mark.ok { background: color-mix(in srgb, var(--better) 22%, transparent); }
     </div>
   </section>
 
+  <!-- CP6 results -->
+  <section class="slide" aria-label="Checkpoint 6">
+    <div class="inner">
+      <div class="stack">
+        <div class="eyebrow" data-a style="--i:0">Checkpoint 6 · architecture</div>
+        <h2 data-a style="--i:1">GPT-2 to Llama style: a sum of small wins</h2>
+        <p class="lede" data-a style="--i:2">Training recipe frozen, one part of the model changed per run. RoPE, QK-norm and SwiGLU each give about 1%; together 0.721 → 0.700. Tying the embeddings removes 28% of the parameters for free. The biggest numbers are mistakes avoided: post-norm costs 6%.</p>
+        <div class="legend" data-a style="--i:3"><span><i class="box" style="background:var(--better)"></i>better</span><span><i class="box" style="background:var(--ink-3)"></i>within noise</span><span><i class="box" style="background:var(--worse)"></i>worse</span></div>
+      </div>
+      <div class="chart wide" id="cp6bars"></div>
+      <p class="caption" data-a style="--i:4">Change in bits per byte vs the GPT-2-style baseline (0.720), one seed each. Hover a bar for the score and parameter count.</p>
+    </div>
+  </section>
+
+  <!-- CP7 scaling -->
+  <section class="slide" aria-label="Checkpoint 7">
+    <div class="inner">
+      <div class="stack">
+        <div class="eyebrow" data-a style="--i:0">Checkpoint 7 · scaling to 31M</div>
+        <h2 data-a style="--i:1">Bigger wins, until the compute runs out</h2>
+      </div>
+      <div class="cols even">
+        <div class="stack">
+          <h3 data-a style="--i:2">Same data: every size reads 20.5M tokens</h3>
+          <p data-a style="--i:3">0.699 → 0.581 from 1.3M to 31M parameters. Each step helps less: the big models are starved of data.</p>
+          <div class="chart" id="scaleA" data-a="fade" style="--i:4"></div>
+        </div>
+        <div class="stack">
+          <h3 data-a style="--i:2">Same compute: small models read more</h3>
+          <p data-a style="--i:3">A U-shape. The floor sits at 3.4M–7.4M, about 8.5 tokens per parameter (Chinchilla says 20). 31M on 7.4M tokens loses badly.</p>
+          <div class="chart" id="scaleB" data-a="fade" style="--i:4"></div>
+        </div>
+      </div>
+      <p class="caption" data-a style="--i:5">The fanless Mac set the budget: the 31M model took 57 minutes, and an overnight queue fell from 12,000 to 3,400 tokens/s from heat.</p>
+    </div>
+  </section>
+
+  <!-- CP8 inference -->
+  <section class="slide" aria-label="Checkpoint 8">
+    <div class="inner">
+      <div class="stack">
+        <div class="eyebrow" data-a style="--i:0">Checkpoint 8 · making it talk</div>
+        <h2 data-a style="--i:1">Fast, small and readable, after one frozen Mac</h2>
+        <p class="lede" data-a style="--i:2">The first benchmark froze the laptop: MLX kept old GPU memory and the pile grew with the square of the story length. With hard caps it stops at 0.5 GB, and every result below ran safely.</p>
+      </div>
+      <div class="cols even">
+        <div class="score" style="grid-template-columns:repeat(2,minmax(0,1fr))">
+          <div class="pred" data-a="pop" style="--i:3"><span class="verdict better">Quantization</span><b class="num">+0.003</b><span>int4 cost on the 31M model; 123 → 41 MB and 1.8× faster. Small models lose 5× more.</span></div>
+          <div class="pred" data-a="pop" style="--i:4"><span class="verdict better">Sampling</span><b>min-p 0.1</b><span>best balance of variety and fluency; greedy loops, repetition penalties are blunt.</span></div>
+          <div class="pred" data-a="pop" style="--i:5"><span class="verdict worse">Speculative</span><b class="num">1.19×</b><span>64% of the small model's guesses accepted, but every step is mostly fixed overhead.</span></div>
+          <div class="pred" data-a="pop" style="--i:6"><span class="verdict better">Batching</span><b class="num">9.1×</b><span>throughput with 16 stories at once; each step only 5.7 → 10.1 ms.</span></div>
+        </div>
+        <div class="stack">
+          <h3 data-a style="--i:3">Longer than it was trained on</h3>
+          <div class="legend" data-a style="--i:4"><span><i style="background:var(--accent)"></i>RoPE</span><span><i style="background:var(--better)"></i>ALiBi</span><span><i style="background:var(--worse)"></i>no position</span></div>
+          <div class="chart" id="ctxchart" data-a="fade" style="--i:5"></div>
+          <p class="caption">Models trained on 128-token windows, scored on 512. ALiBi gets better with the extra context; RoPE breaks after 256.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- CP9 evaluation -->
+  <section class="slide" aria-label="Checkpoint 9">
+    <div class="inner">
+      <div class="stack">
+        <div class="eyebrow" data-a style="--i:0">Checkpoint 9 · beyond the score</div>
+        <h2 data-a style="--i:1">A blinded judge: fluent sentences, forgetful stories</h2>
+        <p class="lede" data-a style="--i:2">Claude scored 60 stories with the model names hidden. Grammar is similar at every size; consistency is what separates them. Characters change names mid-story, a turtle turns into a rabbit, a red balloon turns blue.</p>
+      </div>
+      <div class="cols even">
+        <div class="stack">
+          <h3 data-a style="--i:3">Judge score out of 10 (± 0.3)</h3>
+          <div class="chart" id="judgechart" data-a="fade" style="--i:4"></div>
+        </div>
+        <div class="stack">
+          <div class="stat-row" data-a style="--i:4">
+            <div class="stat"><span class="num better">0.4–0.9%</span><span class="eyebrow">story copied from training</span></div>
+            <div class="stat"><span class="num">7.3%</span><span class="eyebrow">real held-out stories (control)</span></div>
+          </div>
+          <div class="stat-row" data-a style="--i:5">
+            <div class="stat"><span class="num">77% → 83%</span><span class="eyebrow">probes right, 1.3M → 31M</span></div>
+          </div>
+          <ul class="takeaways">
+            <li data-a style="--i:6">The models remix stock phrases; they do not copy stories.</li>
+            <li data-a style="--i:7">Pronouns are easy; tracking two objects at once is hardest, even at 31M.</li>
+            <li data-a style="--i:8">More data helps the tiny model: 4.2 → 4.9.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- CP10 storyteller -->
+  <section class="slide" aria-label="Checkpoint 10">
+    <div class="inner">
+      <div class="cols">
+        <div class="stack">
+          <div class="eyebrow" data-a style="--i:0">Checkpoint 10 · ship it</div>
+          <h2 data-a style="--i:1">Tiny Storyteller</h2>
+          <p class="lede" data-a style="--i:2">A local page where the 31M model writes word by word as it generates. Pick a storyteller size, set the creativity, and shade each word by how sure the model was.</p>
+          <ul class="takeaways">
+            <li data-a style="--i:3">About 75 lines of standard-library Python, reachable only from the laptop.</li>
+            <li data-a style="--i:4">Amber words were unsure, coral ones long shots: the odd turns are mostly coral.</li>
+            <li data-a style="--i:5">Plus a paper, a slide deck and a blog post.</li>
+          </ul>
+          <p class="caption" data-a style="--i:6">uv run serve.py → http://127.0.0.1:8000</p>
+        </div>
+        <img src="storyteller.png" alt="Tiny Storyteller page: the 31M model has written a story about Mia and a shiny key, with unsure words shaded amber and long shots coral" data-a="fade" style="--i:3;width:100%;border-radius:12px;border:1px solid var(--rule)">
+      </div>
+    </div>
+  </section>
+
   <!-- 14 samples -->
   <section class="slide" aria-label="Samples">
     <div class="inner">
       <div class="stack">
         <div class="eyebrow" data-a style="--i:0">Read it yourself</div>
-        <h2 data-a style="--i:1">What 0.54 bits per byte sounds like</h2>
+        <h2 data-a style="--i:1">What 0.68 bits per byte sounds like</h2>
       </div>
       <div class="samples">
         <div class="sample" data-a style="--i:2">
@@ -655,9 +769,9 @@ mark.ok { background: color-mix(in srgb, var(--better) 22%, transparent); }
           <p class="caption">Mostly grammatical, but it loses track inside a sentence, and Tim turns into Tom.</p>
         </div>
         <div class="sample" data-a style="--i:3">
-          <div class="head"><span class="eyebrow">Combined recipe · CP 5</span><span class="num better">0.721</span></div>
-          <blockquote>Once upon a time, there was a little bird named <mark class="ok">Bobo</mark>. <mark class="ok">Bobo</mark> loved to fly very high in the sky. He would fly high in the sky and play. One day, while <mark class="ok">Bobo</mark> was flying, he saw a big billboard. He flew down to the billboard and said, “Hello, bird! Can I fly too?”</blockquote>
-          <p class="caption">Keeps the name and one idea for a paragraph. The plot is still odd: he talks to a billboard.</p>
+          <div class="head"><span class="eyebrow">31M model, min-p · CP 7–8</span><span class="num better">0.581</span></div>
+          <blockquote>Once upon a time, there was a big dog named <mark class="ok">Max</mark>. <mark class="ok">Max</mark> had a favorite toy. He was a very flexible dog. He could bend and twist in many ways. One day, <mark class="ok">Max</mark> and his friend, a little girl named <mark class="ok">Lily</mark>, went to the park to play. <mark class="ok">Max</mark> said, “I want to play, <mark class="ok">Lily</mark>!” <mark class="ok">Lily</mark> smiled and said, “Okay, <mark class="ok">Max</mark>. Let's play!”</blockquote>
+          <p class="caption">Two characters, kept straight through a dialogue. The judge still found plot slips at this size, just fewer.</p>
         </div>
       </div>
     </div>
@@ -674,36 +788,38 @@ mark.ok { background: color-mix(in srgb, var(--better) 22%, transparent); }
       <div class="score">
         <div class="pred" data-a="pop" style="--i:3"><span class="verdict worse">✗ wrong</span><b>“WSD vs cosine will tie.”</b><span>WSD won by 0.030, ten times the noise.</span></div>
         <div class="pred" data-a="pop" style="--i:4"><span class="verdict worse">✗ wrong</span><b>“Weight decay won't matter.”</b><span>Removing it helped 0.010, and it was what broke Muon.</span></div>
-        <div class="pred" data-a="pop" style="--i:5"><span class="verdict worse">✗ wrong</span><b>“Muon beats AdamW out of the box.”</b><span>It came out worst, until the bug was found.</span></div>
-        <div class="pred" data-a="pop" style="--i:6"><span class="verdict worse">✗ wrong</span><b>“5M tokens seen 4× will be worse.”</b><span>Within the noise. Only 20 repeats hurt.</span></div>
-        <div class="pred" data-a="pop" style="--i:7"><span class="verdict better">✓ right</span><b>“Fixed grading cuts noise to ~0.005.”</b><span>It fell to 0.003.</span></div>
-        <div class="pred" data-a="pop" style="--i:8"><span class="verdict better">✓ right</span><b>“PyTorch and MLX learn the same.”</b><span>0.800 vs 0.799, inside the noise.</span></div>
+        <div class="pred" data-a="pop" style="--i:5"><span class="verdict worse">✗ wrong</span><b>“QK-norm will be within noise.”</b><span>−0.009, one of the three biggest architecture wins.</span></div>
+        <div class="pred" data-a="pop" style="--i:6"><span class="verdict worse">✗ wrong</span><b>“Post-norm costs about 0.010.”</b><span>+0.045, the biggest effect of checkpoint 6.</span></div>
+        <div class="pred" data-a="pop" style="--i:7"><span class="verdict worse">✗ wrong</span><b>“A repetition penalty costs a little.”</b><span>It nearly doubled the judge's bits per byte.</span></div>
+        <div class="pred" data-a="pop" style="--i:8"><span class="verdict worse">✗ wrong</span><b>“The 31M model will be judged about 7/10.”</b><span>5.5. Fluent, but it forgets its characters.</span></div>
+        <div class="pred" data-a="pop" style="--i:9"><span class="verdict better">✓ right</span><b>“Fixed grading cuts noise to ~0.005.”</b><span>It fell to 0.003.</span></div>
+        <div class="pred" data-a="pop" style="--i:10"><span class="verdict better">✓ right</span><b>“Best size for the budget: 3.4M–7.4M.”</b><span>A tie at exactly those two sizes.</span></div>
+        <div class="pred" data-a="pop" style="--i:11"><span class="verdict better">✓ right</span><b>“Speculative decoding: ≤ 1.2× speedup.”</b><span>1.19×, with 64% of guesses accepted.</span></div>
       </div>
     </div>
   </section>
 
-  <!-- 16 next -->
-  <section class="slide" aria-label="What's next">
+  <!-- 16 the end -->
+  <section class="slide" aria-label="Where it ended up">
     <div class="inner">
       <div class="stack">
-        <div class="eyebrow" data-a style="--i:0">Where this goes</div>
-        <h2 data-a style="--i:1">Next: change the model itself</h2>
-        <p class="lede" data-a style="--i:2">Checkpoint 6 keeps the 0.721 recipe fixed and moves the architecture from GPT-2 toward a modern Llama-style model, one piece at a time.</p>
+        <div class="eyebrow" data-a style="--i:0">Where it ended up</div>
+        <h2 data-a style="--i:1">Ten checkpoints, one laptop, half the predictions right</h2>
+        <p class="lede" data-a style="--i:2">The misses had one shape: a change expected not to matter turned out to matter. Once the noise floor was small enough, the “details” were real.</p>
       </div>
       <div class="abl">
-        <span data-a="pop" style="--i:3">RoPE</span><span data-a="pop" style="--i:4">RMSNorm</span><span data-a="pop" style="--i:5">SwiGLU</span>
-        <span data-a="pop" style="--i:6">no biases</span><span data-a="pop" style="--i:7">tied embeddings</span><span data-a="pop" style="--i:8">GQA</span>
-        <span data-a="pop" style="--i:9">QK-norm</span><span data-a="pop" style="--i:10">deep vs wide</span><span data-a="pop" style="--i:11">head count</span>
+        <span data-a="pop" style="--i:3">tokenizer −0.436</span><span data-a="pop" style="--i:4">training recipe −0.079</span><span data-a="pop" style="--i:5">architecture −0.021</span>
+        <span data-a="pop" style="--i:6">scale −0.12</span><span data-a="pop" style="--i:7">int4 +0.003</span><span data-a="pop" style="--i:8">judge 4.2 → 5.5</span>
       </div>
       <div class="road">
-        <div class="stop done" data-a style="--i:12"><span class="eyebrow">✓ 0–5</span>Setup → training</div>
-        <div class="stop next" data-a style="--i:13"><span class="eyebrow">Next · 6</span>Architecture</div>
-        <div class="stop" data-a style="--i:14"><span class="eyebrow">7</span>Scaling to 30M</div>
-        <div class="stop" data-a style="--i:15"><span class="eyebrow">8</span>Fast generation</div>
-        <div class="stop" data-a style="--i:16"><span class="eyebrow">9</span>Evaluation</div>
-        <div class="stop" data-a style="--i:17"><span class="eyebrow">10 – 11</span>Tuning, ship it</div>
+        <div class="stop done" data-a style="--i:9"><span class="eyebrow">✓ 0–2</span>Setup, data, tokenizer</div>
+        <div class="stop done" data-a style="--i:10"><span class="eyebrow">✓ 3–5</span>Pipeline, MLX, training</div>
+        <div class="stop done" data-a style="--i:11"><span class="eyebrow">✓ 6</span>Architecture</div>
+        <div class="stop done" data-a style="--i:12"><span class="eyebrow">✓ 7</span>Scaling to 31M</div>
+        <div class="stop done" data-a style="--i:13"><span class="eyebrow">✓ 8–9</span>Inference, evaluation</div>
+        <div class="stop next" data-a style="--i:14"><span class="eyebrow">✓ 10</span>Shipped</div>
       </div>
-      <p class="caption" data-a style="--i:18">Every number in this deck comes from experiments/*/final.json, log.csv or JOURNAL.md. Noise floor: about ±0.003 bits per byte.</p>
+      <p class="caption" data-a style="--i:15">Every number comes from experiments/*/final.json, log.csv or JOURNAL.md. Noise floor: about ±0.003 bits per byte. Write-up: “Predict, Then Measure” (paper) and a blog post.</p>
     </div>
   </section>
 </main>
@@ -755,17 +871,19 @@ mark.ok { background: color-mix(in srgb, var(--better) 22%, transparent); }
       { cp: 'CP 2', name: 'Our BPE tokenizer', v: 0.822, note: '4,096 word pieces. −0.436, the biggest drop.' },
       { cp: 'CP 3', name: 'Kept short context', v: 0.822, note: 'Longer windows tested and rejected.' },
       { cp: 'CP 4', name: 'MLX, dropout off', v: 0.800, note: 'MLX 1.7× faster. Dropout 0.1 → 0: −0.022.' },
-      { cp: 'CP 5', name: 'Muon + WSD + higher LR', v: 0.721, note: 'Training recipe only, same model. −0.079.' },
+      { cp: 'CP 5', name: 'Training recipe', v: 0.721, note: 'Muon + WSD + higher LR. Same model. −0.079.' },
+      { cp: 'CP 6', name: 'Llama-style v2', v: 0.700, note: 'RoPE, RMSNorm, SwiGLU, QK-norm, no bias, tied. −0.021, 28% fewer params.' },
+      { cp: 'CP 7', name: '31M parameters', v: 0.581, note: 'Same design, 12 layers × 448. −0.12.' },
     ];
     const W = 1000, H = 360, L = 56, R = 20, T = 34, B = 70;
-    const s = svg('stairs', W, H, 'Staircase: bits per byte from 1.258 to 0.721');
-    const y = lin(0.6, 1.3, H - B, T);
+    const s = svg('stairs', W, H, 'Staircase: bits per byte from 1.258 to 0.581');
+    const y = lin(0.5, 1.3, H - B, T);
     const cw = (W - L - R) / steps.length;
     [0.6, 0.8, 1.0, 1.2].forEach(v => {
       el('line', { x1: L, x2: W - R, y1: y(v), y2: y(v), class: 'gridl' }, s);
       txt(s, L - 10, y(v) + 4, v.toFixed(1), { 'text-anchor': 'end' });
     });
-    txt(s, L - 10, T - 16, 'bits/byte', { 'text-anchor': 'end', 'font-size': 11 });
+    txt(s, 0, T - 16, 'bits/byte', { 'font-size': 11 });
     let d = '';
     steps.forEach((st, i) => { const x0 = L + i * cw; d += (i ? `V${y(st.v)}` : `M${x0},${y(st.v)}`) + `H${x0 + cw}`; });
     el('path', { d: d + `V${H - B}H${L}Z`, fill: 'var(--accent)', opacity: .10, class: 'fadein', style: '--dl:1.2s' }, s);
@@ -960,6 +1078,39 @@ mark.ok { background: color-mix(in srgb, var(--better) 22%, transparent); }
       style: `fill:${h === 200 ? 'var(--hi)' : 'var(--accent)'};opacity:${h === 200 ? 1 : .7};transform-origin:bottom;--dl:${(0.5 + i * 0.03).toFixed(2)}s` }, s));
   }
 
+  // ---------- checkpoint 6-9 charts ----------
+  {
+    const base = 0.7204, noise = 0.002;
+    const runs = [['v2: all winners', 0.6997, 1.84], ['v2 + tied embeddings', 0.7004, 1.32], ['RoPE', 0.7116, 1.84], ['QK-norm', 0.7119, 1.86],
+      ['SwiGLU', 0.7129, 1.86], ['RMSNorm', 0.7189, 1.86], ['no biases', 0.7199, 1.85], ['ALiBi', 0.7208, 1.84], ['GQA, 2 kv heads', 0.7214, 1.79],
+      ['tied embeddings', 0.7233, 1.33], ['MQA, 1 kv head', 0.7277, 1.76], ['no position info', 0.7372, 1.84], ['post-norm', 0.7653, 1.86]];
+    hbars('cp6bars', runs.map(([label, v, p]) => {
+      const d = v - base;
+      return { label, v: d, raw: v, p, bold: label.startsWith('v2'), text: (d > 0 ? '+' : '−') + Math.abs(d).toFixed(3),
+        color: d < -noise ? 'var(--better)' : d > noise ? 'var(--worse)' : 'var(--ink-3)' };
+    }), { dom: [-0.03, 0.055], zero: 0, W: 1000, rowH: 26, L: 190, stagger: 55,
+      tipFn: r => `<b>${r.label}</b><br>${r.raw.toFixed(4)} bits/byte · ${r.p}M params<br>${r.text} vs baseline 0.720` });
+    const mfmt = v => v + 'M';
+    lineChart('scaleA', { series: [{ name: 'same data', color: 'var(--accent)', labels: true,
+      pts: [[1.3, 0.6987], [3.4, 0.6442], [7.4, 0.6146], [11, 0.6034], [19, 0.5901], [31, 0.5808]].map(p => [p[0], p[1], p[1].toFixed(3), p[0] + 'M params']) }],
+      xDom: [1, 42], yDom: [0.56, 0.72], xlog: true, xTicks: [1.3, 3.4, 7.4, 11, 19, 31], yTicks: [0.58, 0.62, 0.66, 0.70],
+      xFmt: mfmt, yFmt: v => v.toFixed(2), xLabel: 'parameters (log)', yLabel: 'bits/byte' });
+    lineChart('scaleB', { series: [{ name: 'same compute', color: 'var(--hi)', labels: true,
+      pts: [[1.3, 0.6292, '0.629', '1.3M · 132 tokens/param'], [3.4, 0.5935, '0.594', '3.4M · 19 tokens/param'], [7.4, 0.5924, '0.592', '7.4M · 4.2 tokens/param'],
+        [11, 0.6034, '0.603', '11M · 1.8 tokens/param'], [31, 0.6548, '0.655', '31M · 0.24 tokens/param']] }],
+      xDom: [1, 42], yDom: [0.57, 0.68], xlog: true, xTicks: [1.3, 3.4, 7.4, 11, 31], yTicks: [0.58, 0.62, 0.66],
+      xFmt: mfmt, yFmt: v => v.toFixed(2), xLabel: 'parameters (log)', yLabel: 'bits/byte' });
+    lineChart('ctxchart', { series: [
+      { name: 'RoPE', color: 'var(--accent)', labels: true, pts: [[64, 0.7014, ' '], [192, 0.7159, ' '], [384, 0.8936, '0.894']] },
+      { name: 'ALiBi', color: 'var(--better)', labels: true, pts: [[64, 0.7229, ' '], [192, 0.6826, ' '], [384, 0.6814, '0.681']] },
+      { name: 'no position', color: 'var(--worse)', labels: true, pts: [[64, 0.7399, ' '], [192, 0.7745, ' '], [384, 1.1494, '1.149']] }],
+      xDom: [20, 470], yDom: [0.62, 1.22], xTicks: [64, 192, 384], yTicks: [0.7, 0.9, 1.1],
+      xFmt: v => ({ 64: '0–127', 192: '128–255', 384: '256–511' })[v] || v, yFmt: v => v.toFixed(1), xLabel: 'token position', yLabel: 'bits/byte' });
+    hbars('judgechart', [['v2 31M', 5.50], ['GPT-2 style 1.86M', 5.15], ['v2 11M', 4.95], ['v2 1.3M, 8.5× data', 4.88], ['v2 3.4M', 4.70], ['v2 1.3M', 4.20]]
+      .map(([label, v]) => ({ label, v, text: v.toFixed(2), color: v >= 5.4 ? 'var(--better)' : v <= 4.3 ? 'var(--worse)' : 'var(--accent)' })),
+      { dom: [0, 7], L: 160, stagger: 90, tipFn: r => `<b>${r.label}</b><br>average ${r.text} / 10 over 10 blinded stories` });
+  }
+
   // ---------- deck navigation ----------
   const deck = document.getElementById('deck');
   const slides = [...deck.querySelectorAll('.slide')];
@@ -979,7 +1130,7 @@ mark.ok { background: color-mix(in srgb, var(--better) 22%, transparent); }
   function countDown() {
     const n = document.getElementById('countNum');
     if (reduce) return;
-    const from = 1.258, to = 0.721, dur = 1800, t0 = performance.now();
+    const from = 1.258, to = 0.581, dur = 2000, t0 = performance.now();
     const tick = t => {
       const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3);
       n.textContent = (from + (to - from) * e).toFixed(3);
