@@ -485,7 +485,7 @@ style. Neither would have shown up in a test that only checked the text.
 **The write-up.** The project became a paper ("Predict, Then Measure", 21 pages, written without "we" or "I"), a
 blog post, a slide deck and an animated explainer page, all built from the same logs.
 
-**Numbers for the screen.** ~75 lines · 3 storytellers · ~100 words per second · 10 checkpoints · 100+ runs ·
+**Numbers for the screen.** ~75 lines · 3 storytellers · ~100 tokens per second · 10 checkpoints · 100+ runs ·
 1.258 → 0.581 bits per byte.
 
 **Visuals.**
