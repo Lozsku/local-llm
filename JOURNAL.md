@@ -881,3 +881,27 @@ Lessons:
 
 Not done: exporting v2 to the Hugging Face Llama format / GGUF (QK-norm and our tokenizer have no direct equivalent).
 **Checkpoint 8 done.**
+
+## Checkpoint 9: Evaluation beyond bits per byte (2026-12-13)
+
+Code: `eval_lab.py` (commit above). Six models: the GPT-2-style 1.86M (CP6 baseline), and the v2 family at 1.3M,
+1.3M with 8.5× more data (`cp7-iso-1.3M`), 3.4M, 11M and 31M.
+- **30 fixed story openings**, one story each per model (min-p 0.1, temperature 1.0, ≤ 200 tokens, same seed per
+  opening for every model).
+- **Metrics:** distinct-2, repetition (repeated word 4-grams), and **memorization**: the share of each story's
+  8-token and 16-token windows that also appear in the first 100M training tokens, against real validation text as
+  the control (TinyStories repeats itself, so some overlap is normal).
+- **30 probes**, two answers each, scored by which one the model gives the higher log-probability: tracking colors and
+  objects (5), names (6), pronouns (5), counting (4), cause and effect (6), world knowledge (4). Chance is 50%.
+- **Judge: Claude (Opus 5.5), in this session**, on a blinded sheet: 10 openings × 6 models = 60 stories, shuffled,
+  model names replaced by ids, scored 1-10 on grammar, consistency, creativity and plot (the TinyStories paper's
+  rubric). The judge knows what the models are, so blinding is partial: style can give a model away.
+
+Predictions, before running:
+- **Judge:** scores rise with size; grammar is high everywhere (7+), consistency and plot separate the models most.
+  31M averages about 7, 1.3M about 4.5. The 1.3M model with 8.5× more data lands between 1.3M and 3.4M.
+- **Memorization:** generated stories overlap the training text a bit more than real validation text does at 8 tokens
+  (stock phrases), and nearly the same at 16 tokens: the models write new stories, not copies.
+- **Probes:** world knowledge and pronouns are easy (> 80% for every model); counting is hardest (near chance for
+  small models). Overall accuracy rises with size, from ~65% (1.3M) to ~85% (31M).
+- **Diversity:** similar across models (same sampling); smaller models repeat themselves a little more.
