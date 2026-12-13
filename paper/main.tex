@@ -26,9 +26,23 @@
 \newcommand{\code}[1]{\texttt{\small #1}}
 \newcommand{\bpb}{bpb}
 
-\title{\textbf{Predict, Then Measure: An End-to-End Study of Small Language Models\\from Tokenizer to Inference}}
+\title{\textbf{Predict, Then Measure: An End-to-End Study of\\Small Language Models from Tokenizer to Inference}}
 \author{Harsha Vardhan Somisetty\thanks{Code, logs and journal: \url{https://github.com/Lozsku/local-llm} (private at time of writing).}}
 \date{December 2026}
+
+% Title between a thick rule above and a thin rule below (NeurIPS / arXiv style)
+\makeatletter
+\renewcommand{\@maketitle}{%
+  \newpage\null\vskip -1.5em
+  \hrule height 4pt\vskip 0.25in
+  \begin{center}{\LARGE\@title\par}\end{center}
+  \vskip 0.22in\hrule height 1pt\vskip 0.3in
+  \begin{center}
+    {\large\lineskip .5em\begin{tabular}[t]{c}\@author\end{tabular}\par}
+    \vskip 0.6em{\large\@date}
+  \end{center}
+  \par\vskip 1.2em}
+\makeatother
 
 \begin{document}
 \maketitle
