@@ -769,3 +769,42 @@ Lessons:
 
 **Decision:** for checkpoint 8 the main model is the 31M `cp7-size-31M` (0.581, the best), with `cp7-size-3.4M` as a
 draft model for speculative decoding. For a fixed compute budget, size models for roughly 5-20 tokens per parameter.
+
+## Checkpoint 8: Inference and generation (2026-12-13)
+
+Code: `model_mlx.py` (the model, now shared by training and generation, with a KV cache), `generate.py` (a usable
+generator: sampling options, quantization, batches), `inference_lab.py` (one command per experiment, results in
+`experiments/cp8/`). Commits `7c0433c` and the next one.
+
+Checks before any experiment:
+- **The refactor changed nothing:** the saved `cp6-v2-tied` weights, loaded into `model_mlx.py`, score **0.7004** on
+  the whole val set, exactly their `final.json`. Training still runs (100-step smoke test).
+- **The KV cache gives the same answer:** on the CPU, logits with and without the cache match to 0.00001. On the GPU
+  they differ by up to 0.014 (logits are ~18 in size, top token identical): the GPU uses a different kernel for a
+  single new token. Noted, not a bug.
+- **Speculative decoding is exact:** with a model drafting for itself, every guess is accepted and the text is
+  identical to plain greedy generation. This caught a bug first (52% acceptance): when all k guesses were accepted,
+  the draft model never read its own last guess, so its cache was one token short.
+- First taste: the 31M model writes ~514 tokens/s with the cache, ~331 without, at 150 tokens.
+
+Models: main **31M** (`cp7-size-31M`, 0.581); draft **3.4M** (`cp7-iso-3.4M`, 0.594, the better 3.4M); judge for
+sampling **19M** (`cp7-size-19M`); long-context models from checkpoint 6 (1.3M: RoPE, ALiBi, no position, learned).
+
+Predictions, before running:
+- **KV cache:** small win at 64 tokens (~1.3×, because at this size each step is mostly fixed overhead, not math),
+  growing with length to ~10× at 2,048 tokens for 31M (without the cache, step n re-reads n tokens). The 1.3M model
+  gains less (~3×). Cache memory at 2,048 tokens for 31M: 2 × 12 layers × 2,052 × 448 × 4 bytes = 88 MB.
+- **Sampling:** greedy repeats itself most (~30% of 4-grams repeated) and the judge likes it best (lowest bpb);
+  temperature 1.2 is the most diverse and the judge likes it least; top-p 0.9 and min-p 0.1 land between, near
+  temperature 0.8. A repetition penalty of 1.3 cuts repetition sharply and costs a little judge score.
+- **Quantization:** bf16 within 0.001; int8 +0.002; int4 +0.02 on 31M and worse (+0.04) on the small models. Size
+  shrinks less than 8× because the SwiGLU output layer (1,200 or 344 inputs) doesn't split into MLX's groups of 64
+  and stays full precision. Speed: at most ~1.3× faster, since these models are overhead-bound, not memory-bound.
+- **Speculative decoding:** acceptance ~65% at k = 4, but little or no speedup (≤ 1.2×, maybe slower): at batch 1 on
+  the Mac, the 3.4M draft costs nearly as much per token as the 31M target, because both are dominated by per-step
+  overhead.
+- **Batching:** total tokens/s grows almost linearly up to 16 stories (each step costs about the same), about 10× at
+  32; the time per step barely grows.
+- **Longer than training (128):** RoPE falls apart past 128 (> 1.0 bpb at 512-1,024); ALiBi holds steady (its
+  distance penalty doesn't care about length); no position information degrades slowly; learned positions can't
+  even try (only 128 rows).
