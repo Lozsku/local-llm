@@ -708,3 +708,64 @@ Predictions, before running:
 - 7.2: a U-shape. Best at 3.4M or 7.4M (10-30 tokens per parameter, near Chinchilla), around 0.60. The 1.3M model
   is too small even with 174M tokens (~0.66) and the 31M model too undertrained (~0.66).
 - Samples: characters keep their names for a whole story from about 7M parameters.
+
+Results. (Runs paused once at 04:15 to let the Mac cool; the queue had slowed to 3.4k tokens/s from heat. The
+half-started iso-19M was deleted, and iso-19M was skipped: the U is clear without it. `train_mlx.py` now prints
+`step 3785/7570 (50%, ~6 min left)` so a queue can be watched live.)
+
+**7.1 Same data (20.5M tokens each):**
+
+| Size | bpb | Δ vs previous | Minutes (hot Mac) |
+|---|---|---|---|
+| 1.3M | 0.6987 | | 2.0 |
+| 3.4M | 0.6442 | −0.055 | 4.9 |
+| 7.4M | 0.6146 | −0.030 | 9.9 |
+| 11M | 0.6034 | −0.011 | 16.3 |
+| 19M | 0.5901 | −0.013 | 28.7 |
+| 31M | **0.5808** | −0.009 | 57.3 |
+
+Predictions (0.70 / 0.64 / 0.60 / 0.59 / 0.58 / 0.58): right to within 0.015 everywhere; the middle sizes were a
+little worse than guessed. On log-log axes the points bend: the first doubling is worth −0.055, the last −0.009. A
+straight power-law fit gives bpb ∝ params^−0.058, but it overshoots both ends. The bend is the data limit: every model
+here reads the same 20.5M tokens, so the big ones are starved (31M: 0.66 tokens per parameter).
+
+**7.2 Same compute (1.37e15 FLOPs each):**
+
+| Size | Tokens | Tokens per parameter | bpb |
+|---|---|---|---|
+| 1.3M | 174M | 132 | 0.6292 |
+| 3.4M | 66M | 19 | **0.5935** |
+| 7.4M | 31M | 4.2 | **0.5924** |
+| 11M | 20.5M | 1.8 | 0.6034 |
+| 31M | 7.4M | 0.24 | 0.6548 |
+
+A clear U. A parabola through the five points puts the bottom at **5.2M parameters, about 8.5 tokens per parameter**.
+Chinchilla's 20 (3.4M) is on the flat floor, and so is 4 (7.4M): at this budget anything from 3.4M to 7.4M is equally
+good, and 31M is 0.06 worse for the same compute. Prediction ("best at 3.4M or 7.4M, about 0.60"): right, slightly
+better scores than guessed.
+
+**Coherence by size** (the first sample of each, prompt "Once upon a time"):
+- 1.3M: names hold, grammar slips ("She went to his friend", "scared ofDara"), plot jumps.
+- 3.4M: one character, simple plot, but logic slips ("found some sweet honey for Timmy" said of Timmy himself).
+- 11M: the first sample with a second named character used correctly through a dialogue ("Sally the squirrel ...
+  that's not a fruit. It's not for eating."), and a cause → feeling → next try.
+- 31M: a complete story with a beginning, a party, an ending and a (slightly odd) moral, then `<|endoftext|>`.
+My prediction (names consistent from 7M) was too late for names, which hold at every size within one story. What
+changes with size is *logic*: who does what to whom, and whether the story goes somewhere. That turns on around 11M.
+
+![same data, more parameters](docs/media/cp7-scaling.png)
+![same compute, different sizes](docs/media/cp7-isoflop.png)
+
+(Charts: `docs/media/cp7_charts.py`.)
+
+Lessons:
+- **Scaling laws show up on a laptop**, with 2.5 hours of training: a smooth curve for size and a clean U for compute.
+- **Our best ratio is lower than Chinchilla's**, about 8.5 tokens per parameter instead of 20. One budget and five
+  points, so this is a hint, not a law. Possible reason: Muon and WSD may let bigger models learn faster per token.
+- **More data still helps tiny models a lot**: the 1.3M model went from 0.699 (20.5M tokens) to 0.629 (174M tokens).
+  It is just a worse use of compute than a bigger model.
+- **The fanless Mac sets the budget.** A 31M model takes an hour per 20M tokens when hot. Beyond ~30M, training here
+  means hours per run.
+
+**Decision:** for checkpoint 8 the main model is the 31M `cp7-size-31M` (0.581, the best), with `cp7-size-3.4M` as a
+draft model for speculative decoding. For a fixed compute budget, size models for roughly 5-20 tokens per parameter.

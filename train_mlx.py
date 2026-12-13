@@ -308,8 +308,10 @@ for it in range(1, max_iters + 1):
         now = time.time()
         tokens_per_sec = (it - last_it) * batch_size * block_size / (now - t_last)
         losses = estimate_loss()
-        print(f"step {it}: train {losses['train']:.4f}, val {losses['val']:.4f} ({losses['bpb']:.4f} bpb), "
-              f"grad norm max {grad_norm_max:.2f}, {tokens_per_sec:,.0f} tokens/s")
+        eta = (max_iters - it) * (now - t0) / it / 60
+        print(f"step {it}/{max_iters} ({100 * it // max_iters}%, ~{eta:.0f} min left): train {losses['train']:.4f}, "
+              f"val {losses['val']:.4f} ({losses['bpb']:.4f} bpb), grad norm max {grad_norm_max:.2f}, "
+              f"{tokens_per_sec:,.0f} tokens/s", flush=True)
         log.write(f"{it},{losses['train']:.4f},{losses['val']:.4f},{losses['bpb']:.4f},{grad_norm_max:.3f},"
                   f"{tokens_per_sec:.0f},{(now - t0) / 60:.2f}\n")
         log.flush()

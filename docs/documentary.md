@@ -25,7 +25,8 @@ Each chapter has: **the hook** (the question that opens it), **what happened**, 
 | 2026-12-12 | Checkpoint 3: the profiler's false alarm; longer context loses | `ef80435` |
 | 2026-12-12 | Checkpoint 4: the same model in MLX learns the same, 1.7× faster | `11ebe03` |
 | 2026-12-12 | Checkpoint 5: 24 training experiments; the Muon bug; 0.800 → 0.721 | `b6ab9e8` |
-| 2026-12-13 | Checkpoint 6: GPT-2 → Llama style, one part at a time; 0.721 → 0.701 with 28% fewer parameters | (this commit) |
+| 2026-12-13 | Checkpoint 6: GPT-2 → Llama style, one part at a time; 0.721 → 0.701 with 28% fewer parameters | `97d1773` |
+| 2026-12-13 | Checkpoint 7: scaling to 31M; the compute U; the overheated night | (this commit) |
 
 ---
 
@@ -328,6 +329,45 @@ and cost nothing.
 Once upon a time, there was a little bird named Billy. Billy was very hungry. He lived in a big tree near a big tree.
 One day, a big bird came to the tree. [...] Billy and the big bird became good friends. They flew high and low, and
 the big bird was happy.
+```
+
+---
+
+## Chapter 7: Growing up
+
+**The hook.** Big AI labs spend millions finding the "scaling laws": how much better a model gets when it grows, and
+how to split a budget between a bigger model and more reading. Can a fanless laptop see the same laws overnight?
+
+**What happened.** The v2 model was grown from 1.3M to 31M parameters, in two experiments. First, every size read the
+same 20 million tokens. Second, every size got the *same compute*: the small models read up to 174 million tokens, the
+biggest only 7 million.
+
+**The surprise.** It worked like the textbook. Same data: a smooth curve, bigger always better but by less each
+time (0.70 → 0.58). Same compute: a clear U. Too small, and the model can't hold what it reads; too big, and it
+hasn't read enough. The bottom sat at about 5 million parameters, around 8 tokens per parameter, near DeepMind's
+famous "20 tokens per parameter" but a bit lower.
+
+**Behind the scenes.** The overnight queue cooked the Mac. Speed fell from 12,000 to 3,400 tokens per second, the
+31M model took an hour, and the queue was paused at 4 a.m. to let the laptop cool. After a rest it ran at full speed
+again. The machine sets the budget.
+
+**The stories grow up.** Names hold even in the smallest model. What grows with size is *logic*: around 11M the
+stories start having a second character who says the right things, and at 31M a whole story with a beginning, a
+middle and an ending.
+
+**Numbers for the screen.** 1.3M → 31M parameters · 0.699 → 0.581 · 31M: 57 minutes, 3,400 tokens/s when hot ·
+best size for the budget: ~5M · 8.5 tokens per parameter (Chinchilla: 20).
+
+**Visuals.**
+- [`media/cp7-scaling.png`](media/cp7-scaling.png): bigger keeps winning, by less each time
+- [`media/cp7-isoflop.png`](media/cp7-isoflop.png): the U at fixed compute, Chinchilla's line on the floor
+- Idea: the same prompt answered by 1.3M, 11M and 31M side by side, the logic slips highlighted
+
+**After checkpoint 7** (31M parameters):
+```
+Once upon a time, there was a little bird named Pippa. Pippa loved to fly high in the sky. [...]
+One day, Pippa saw a big party coming. She had an idea. She wanted to decorate her party with all the pretty things
+she could find. [...] Everyone was happy and having fun.
 ```
 
 ---
